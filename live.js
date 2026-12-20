@@ -48,16 +48,17 @@ async function onSession(sess){
  if(!L.user){L.prof=null;S.orders=[];S.points=0;S.deadline=null;if(L.chan){sb.removeChannel(L.chan);L.chan=null}L.ready=true;S.hist=[];S.scr='login';render();return}
  if(was===L.user.id&&L.ready)return;
  L.loading=nid;try{await Promise.all([loadProfile(),loadPricing()]);await loadOrders();subscribe()}finally{L.loading=null}L.ready=true;
- if(S.scr==='login'){S.hist=[];S.scr='home'}render()}
+ if(S.scr==='login'){S.hist=[];S.scr=S.a&&S.a.file?'a_upload':'home'}render()}
 
 /* ---------- מסכים ---------- */
 SC.login=()=>{const g=L.login;
- if(g.step==='code')return {title:'הקלדת הקוד',sub:`שלחנו קוד ל-<b dir="ltr">${esc(g.email)}</b>. אם לא הגיע תוך דקה, כדאי לבדוק גם בספאם.`,body:`<form id="lgcode" novalidate>
+ if(g.step==='code')return {title:'הקוד מהמייל',sub:`שלחנו קוד ל-<b dir="ltr">${esc(g.email)}</b>. אם לא הגיע תוך דקה, כדאי לבדוק גם בספאם.`,body:`<form id="lgcode" novalidate>
   <div class="lbl">קוד מהמייל</div><div class="field big"><input id="lgc" inputmode="numeric" autocomplete="one-time-code" dir="ltr" maxlength="10" placeholder="12345678" aria-label="קוד מהמייל" style="letter-spacing:6px;text-align:center;font-size:22px;width:100%"></div>
   ${g.err?`<div class="banner err" role="alert">${g.err}</div>`:''}
   <button class="btn" type="submit" ${g.busy?'disabled':''}>${g.busy?'בודקים…':'כניסה'}</button></form>
   <div class="row2" style="margin-top:10px"><button class="lnk" data-lgresend="1">לא הגיע? שליחה שוב</button><button class="lnk" data-lgback="1">שינוי מייל</button></div>`};
- return {title:'כניסה למסה',sub:'בלי סיסמה: ממלאים פרטים, ונשלח לך קוד כניסה למייל.',body:`<form id="lgmail" novalidate>
+ const withFile=!!(S.a&&S.a.file);
+ return {title:withFile?'הדגם בדרך למשטח':'מי מזמינה?',sub:withFile?'בינתיים נשלים פרטים. נשלח לך קוד למייל, בלי סיסמה.':'שם, טלפון ומייל. נשלח לך קוד למייל, בלי סיסמה.',body:`<form id="lgmail" novalidate>
   <div class="lbl">שם מלא</div><div class="field big"><input id="lgn" autocomplete="name" maxlength="80" aria-label="שם מלא" value="${esc(g.name)}" style="width:100%"></div>
   <div class="lbl">טלפון נייד</div><div class="field big"><input id="lgp" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="16" placeholder="050-1234567" aria-label="טלפון נייד" value="${esc(g.phone)}" style="width:100%"></div>
   <div class="lbl">מייל</div><div class="field big"><input id="lge" type="email" dir="ltr" autocomplete="email" inputmode="email" placeholder="name@gmail.com" aria-label="מייל" value="${esc(g.email)}" style="width:100%"></div>
@@ -135,7 +136,7 @@ H.set('render',function(){
  if(!L.ready){document.getElementById('screen').innerHTML='<div class="body" style="display:flex;align-items:center;justify-content:center;height:100%"><p class="sub">טוענים…</p></div>';return}
  if(!L.user){if(S.scr!=='login'){S.hist=[];S.scr='login'}}
  else if(needProfile()&&S.scr!=='profile'){S.hist=[];S.scr='profile'}
- else if(S.scr==='login'){S.hist=[];S.scr='home'}
+ else if(S.scr==='login'){S.hist=[];S.scr=S.a&&S.a.file?'a_upload':'home'}
  _render();
  if(S.scr==='track')clearInterval(S.timer);
  if(S.scr==='home'&&L.user&&!needProfile()&&!S.orders.some(o=>o.state!=='past'))startHint();
@@ -269,6 +270,7 @@ document.addEventListener('change',e=>{if(e.target.id==='dl'&&L.user)setTimeout(
 async function savePending(sess){if(!sess)return;let p=null;try{p=JSON.parse(localStorage.getItem('massa-pending')||'null')}catch(_){}
  if(!p||!sess.user||(sess.user.email||'').toLowerCase()!==p.email)return;
  const {error}=await sb.from('profiles').update({full_name:p.name,phone:p.phone}).eq('id',sess.user.id);if(!error)try{localStorage.removeItem('massa-pending')}catch(_){}}
+window.__massaUser=()=>!!L.user;
 window.__massaReload=async()=>{if(L.user){await loadOrders();render()}};
 /* ---------- התחלה ---------- */
 sb.auth.onAuthStateChange((ev,sess)=>{if(ev==='SIGNED_OUT'){L.login={step:'email',email:'',name:'',phone:'',err:'',busy:false,sentAt:0};onSession(null)}else if((ev==='SIGNED_IN'||ev==='INITIAL_SESSION')&&!L.verifying)setTimeout(async()=>{await savePending(sess);onSession(sess)},0)});
