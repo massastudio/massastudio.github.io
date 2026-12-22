@@ -8,7 +8,7 @@ const H=window.MASSA_HOOK,S=H.S,esc=H.esc,mq=matchMedia('(min-width:1100px)');
 const UNIT=m=>(window.MASSAEngine&&MASSAEngine.UNIT_MM[m.units])||1;
 const isUser=()=>!!(window.__massaUser&&window.__massaUser());
 const NEED='כדי להזמין ולראות הזמנות נכנסים לחשבון. כך כל ההזמנות נשמרות אצלך.';
-let on=false,root,A,B,phone,stage,vkey=null,heroBuilt=false,pendingTab=null,wasUser=null;
+let on=false,root,A,B,phone,stage,vkey=null,heroBuilt=false,pendingTab=null,wasUser=null,screenMount=false;
 
 const css=`
 body.desk{background:#F3EFEB;margin:0;-webkit-font-smoothing:antialiased}
@@ -45,7 +45,11 @@ body.desk #dk{display:grid;grid-template-rows:64px minmax(0,1fr);height:100vh;co
 #dkA .pp{border-radius:980px;border-color:#D9D2CB}
 #dkA .pp.on{background:#1F1C1A;border-color:#1F1C1A}
 #dkA .lnk{color:#1F1C1A}
+#dkA .prog{position:relative;padding-top:26px}
+#dkA .prog::before{content:attr(data-l);position:absolute;top:2px;right:16px;font-size:13px;color:#6E6761}
 #dkA .prog span{height:3px}
+#dkA .opt{border:1px solid #E1DAD3;border-radius:14px;background:#fff;color:#1F1C1A}
+#dkA .opt.on{border-color:#1F1C1A;background:#fff;box-shadow:inset 0 0 0 1px #1F1C1A}
 #dkA [data-pc]{display:none}
 #dkA .bub-wrap{left:0;right:0;bottom:28px;flex-direction:row;justify-content:center;gap:14px}
 .dk-scrim{position:absolute;inset:0;background:rgba(31,28,26,.18);opacity:0;pointer-events:none;transition:opacity .3s;z-index:3}
@@ -97,6 +101,7 @@ body.desk #dk{display:grid;grid-template-rows:64px minmax(0,1fr);height:100vh;co
 #dkA .list button{border:1px solid #E1DAD3!important;border-radius:14px!important;background:#fff}
 #dkA .dlb{justify-content:flex-start}
 #dkA .bub-wrap{display:none}
+#dkA .pv,#dkA .pv + .sub{display:none!important}
 #dkA .steps,#dkA .meter{display:none}
 #dkA .screen{scrollbar-width:thin;scrollbar-color:#D9D2CB transparent}
 #dkA .btn[data-trackid]{background:transparent;color:#1F1C1A;border:1px solid #D9D2CB;min-height:38px;font-weight:500}
@@ -168,7 +173,20 @@ function runHero(){cancelAnimationFrame(raf);const el=B.querySelector('.h2');if(
 
 function bb(model,sel){const mn=[1/0,1/0,1/0],mx=[-1/0,-1/0,-1/0];(sel&&sel.length?sel:model.layers.map((_,i)=>i)).forEach(i=>{const t=model.layers[i]&&model.layers[i].tris;if(!t)return;for(let j=0;j<t.length;j+=3)for(let d=0;d<3;d++){const v=t[j+d];if(v<mn[d])mn[d]=v;if(v>mx[d])mx[d]=v}});return isFinite(mn[0])?{mn,mx}:null}
 
+function capHTML(){const a=S.a;if(!a.model)return '';const f=UNIT(a.model),b=bb(a.model,a.sel);if(!b)return `<b>${esc(a.file)}</b>`;
+ const mm=[0,1,2].map(d=>(b.mx[d]-b.mn[d])*f/a.scale),fits=mm[0]<=256&&mm[1]<=256&&mm[2]<=256;
+ return `<b>${esc(a.file)}</b><span>1:${a.scale}</span><span>בהדפסה: ${mm.map(v=>(v/10).toFixed(1)).join(' × ')} ס״מ</span><span class="dk-fit ${fits?'ok':'no'}">${fits?'נכנס במשטח':'גדול מהמשטח, יחולק לחלקים'}</span>`}
+function bedOv(){const a=S.a,f=UNIT(a.model),b=bb(a.model,a.sel);if(!b)return null;return {w:256*a.scale,cx:(b.mn[0]+b.mx[0])/2*f,cy:(b.mn[1]+b.mx[1])/2*f,z:b.mn[2]*f}}
+/* מסכי ההזמנה מציירים את המודל בתצוגה קטנה בפאנל. במחשב התצוגה עוברת לאזור הרחב, עם כל הכלים שלה (בחירה, חיתוך, סימון מגרש) */
+function stageEl(){let v=B.querySelector('#dkv');if(!v){B.innerHTML=`<div class="dk-stage"><div class="dk-view" id="dkv" role="img" aria-label="המודל"></div></div><div class="dk-cap"></div>`;v=B.querySelector('#dkv')}vkey='screen';return v}
+function wrapM3(){if(!window.M3||M3.__dk)return;M3.__dk=true;const m0=M3.mount,mb=M3.mountBodies;
+ M3.mount=function(el,model,sel,ov){if(on&&el&&A&&A.contains(el)){screenMount=true;el=stageEl();
+   if(S.scr==='a_layers'&&(!ov||!ov.bed)){const bd=bedOv(),f=UNIT(model);if(bd)ov=Object.assign({f,seg:[],pts:[],key:'dk'},ov||{},{bed:bd,key:((ov&&ov.key)||'dk')+'|bed'+S.a.scale})}}
+  return m0.call(this,el,model,sel,ov)};
+ M3.mountBodies=function(el){if(on&&el&&A&&A.contains(el)){screenMount=true;arguments[0]=stageEl()}return mb.apply(this,arguments)}}
+
 function syncB(){const a=S.a;
+ if(screenMount||(a.model&&A.querySelector('.pv'))){if(!B.querySelector('#dkv'))stageEl();vkey='screen';const c=B.querySelector('.dk-cap');if(c)c.innerHTML=capHTML();return}
  if(a.model&&!a.err&&window.M3){const f=UNIT(a.model),b=bb(a.model,a.sel);if(!b){vkey=null;B.innerHTML=`<div class="dk-stage">${plateHTML()}</div>`;return}
   const key=[a.file,a.scale,(a.sel||[]).join(','),a.model.layers.length].join('|');
   const mm=[0,1,2].map(d=>(b.mx[d]-b.mn[d])*f/a.scale),fits=mm[0]<=256&&mm[1]<=256&&mm[2]<=256;
@@ -201,6 +219,7 @@ function sync(){if(!on)return;const u=isUser();
  root.querySelectorAll('.dk-nav button').forEach(b=>b.setAttribute('aria-current',(u?b.dataset.tab===tab:b.dataset.tab==='home')?'page':'false'));
  root.querySelector('.dk-acc span').textContent=u?'החשבון שלי':'כניסה';
  setInert();
+ {const pr=A.querySelector('.prog');if(pr){const n=pr.children.length,k=pr.querySelectorAll('.on').length;pr.setAttribute('data-l','שלב '+k+' מתוך '+n)}}
  if(!u){if(!heroBuilt){vkey=null;B.innerHTML=heroHTML()+HOW;heroBuilt=true;runHero();setInert()}return}
  if(['orders','track','quote'].includes(S.scr)){vkey=null;B.innerHTML=orderPanel();return}
  syncB()}
@@ -240,6 +259,6 @@ function build(){const st=document.createElement('style');st.textContent=css;doc
 function enable(v){if(v===on)return;on=v;if(v&&!root)build();document.body.classList.toggle('desk',v);
  if(v)A.appendChild(phone);else if(phone&&stage)stage.prepend(phone);vkey=null;heroBuilt=false;wasUser=null;H.get('render')()}
 
-const _r=H.get('render');H.set('render',function(){_r();sync()});
+const _r=H.get('render');H.set('render',function(){wrapM3();screenMount=false;_r();sync()});
 mq.addEventListener('change',e=>enable(e.matches));enable(mq.matches);
 })();

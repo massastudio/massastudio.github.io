@@ -304,7 +304,14 @@
   function mainCluster(model, sel) {
     const ls = model.layers.filter((_, i) => sel.includes(i)); let n = 0; ls.forEach((l) => { n += l.tris.length / 9; }); if (!n) return null;
     const step = Math.max(1, Math.floor(n / 200000)), C = []; let k = 0;
-    ls.forEach((l) => { const t = l.tris; for (let i = 0; i < t.length; i += 9) { if ((k++ % step) === 0) C.push([(t[i] + t[i + 3] + t[i + 6]) / 3, (t[i + 1] + t[i + 4] + t[i + 7]) / 3]); } });
+    /* large flat faces (a site plate made of 2 triangles) get extra sample points by area, so a big plate is not read as a few far dots */
+    let X0 = Infinity, X1 = -Infinity, Y0 = Infinity, Y1 = -Infinity; ls.forEach((l) => { const t = l.tris; for (let i = 0; i < t.length; i += 3) { const x = t[i], y = t[i + 1]; if (x < X0) X0 = x; if (x > X1) X1 = x; if (y < Y0) Y0 = y; if (y > Y1) Y1 = y; } });
+    const cellA = Math.pow(Math.max(X1 - X0, Y1 - Y0) / 90, 2) || 1;
+    ls.forEach((l) => { const t = l.tris; for (let i = 0; i < t.length; i += 9) { if ((k++ % step) !== 0) continue;
+      const ax = t[i], ay = t[i + 1], bx = t[i + 3], by = t[i + 4], cx = t[i + 6], cy = t[i + 7], ar = Math.abs((bx - ax) * (cy - ay) - (cx - ax) * (by - ay)) / 2;
+      const g = Math.min(100, Math.max(1, Math.ceil(Math.sqrt(2 * ar / cellA))));
+      if (g === 1) { C.push([(ax + bx + cx) / 3, (ay + by + cy) / 3]); continue; }
+      for (let u = 0; u < g; u++) for (let v = 0; u + v < g; v++) { const a = (u + 0.33) / g, b = (v + 0.33) / g, c = 1 - a - b; if (c < 0) continue; C.push([a * ax + b * bx + c * cx, a * ay + b * by + c * cy]); } } });
     let keep = C, far = 0;
     for (const ax of [0, 1]) {
       let mn = Infinity, mx = -Infinity; keep.forEach((c) => { if (c[ax] < mn) mn = c[ax]; if (c[ax] > mx) mx = c[ax]; }); const span = mx - mn; if (!(span > 0)) continue;

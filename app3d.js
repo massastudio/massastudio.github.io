@@ -104,7 +104,7 @@
     if (!el || !window.THREE) return; const v = ensure(), THREE = v.THREE;
     const key = model.layers.length + '|' + (model.cropK || '') + '|' + sel.join(',') + '|' + (ov ? (ov.key || '') + ov.f + ':' + (ov.seg ? ov.seg.length : 0) + ':' + (ov.pts ? ov.pts.length : 0) : '-');
     if (key !== v.key) {
-      v.key = key; if (B && B.rectObj) v.scene.remove(B.rectObj); if (B && B.polyObj) v.scene.remove(B.polyObj); B = null; v.top = false; while (v.group.children.length) { const o = v.group.children.pop(); o.geometry && o.geometry.dispose(); o.material && o.material.dispose(); }
+      v.key = key; if (B && B.rectObj) v.scene.remove(B.rectObj); if (B && B.polyObj) v.scene.remove(B.polyObj); B = null; v.top = false; while (v.group.children.length) { const o = v.group.children.pop(); o.geometry && o.geometry.dispose(); o.material && [].concat(o.material).forEach((q) => q.dispose()); }
       const box = new THREE.Box3();
       sel.forEach((i, n) => { const l = model.layers[i]; if (!l) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(l.tris, 3)); g.computeVertexNormals(); g.computeBoundingBox(); box.union(g.boundingBox);
         const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: SHADES[n % SHADES.length], side: THREE.DoubleSide, flatShading: true })); m.userData.layer = i; v.group.add(m);
@@ -238,7 +238,7 @@
     if (!el || !window.THREE) return; const v = ensure(), THREE = v.THREE, selSet = new Set(sel);
     if (!B || B.key !== key || v.key !== 'B' + key) {
       if (B && B.rectObj) v.scene.remove(B.rectObj); if (B && B.polyObj) v.scene.remove(B.polyObj);
-      v.key = 'B' + key; while (v.group.children.length) { const o = v.group.children.pop(); o.geometry && o.geometry.dispose(); o.material && o.material.dispose(); }
+      v.key = 'B' + key; while (v.group.children.length) { const o = v.group.children.pop(); o.geometry && o.geometry.dispose(); o.material && [].concat(o.material).forEach((q) => q.dispose()); }
       const box = new THREE.Box3(); B = { key, meshes: [], onPick, hover: null };
       bodies.forEach((b) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b.tris, 3)); g.computeVertexNormals(); g.computeBoundingBox(); box.union(g.boundingBox); B.meshes.push({ id: b.id, g }); });
       const s0 = box.getSize(new THREE.Vector3()), cell = opts.cell || Math.max(s0.x, s0.y, s0.z) / 10 || 1;
