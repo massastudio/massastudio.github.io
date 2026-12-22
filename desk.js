@@ -76,32 +76,75 @@ body.desk #dk{display:grid;grid-template-rows:64px minmax(0,1fr);height:100vh;co
 .dk-cap b{color:#1F1C1A}
 .dk-fit{padding:4px 12px;border-radius:980px;font-size:13px;font-weight:700}
 .dk-fit.ok{background:#E6F2EA;color:#1E6B3F}.dk-fit.no{background:#FBEDE5;color:#9A3A12}
-.uhero{display:flex;flex-direction:column;align-items:flex-start;gap:6px;height:100%;box-sizing:border-box;padding:clamp(32px,6vh,72px) var(--m) 24px;overflow:auto}
-.uhero h1{font:700 clamp(36px,3.6vw,56px)/1.1 Heebo,sans-serif;color:#1F1C1A;margin:0}
-.uhero p{font-size:18px;color:#6E6761;margin:6px 0 20px}
-.uhero .plate{align-self:center;margin-top:8px}
-.plate{position:relative;width:min(500px,70%,58vh);aspect-ratio:1.45;flex:none}
-.plate-in{position:absolute;inset:0;border-radius:22px;background-color:#2E3135;background-image:linear-gradient(#474B50 1px,transparent 1px),linear-gradient(90deg,#474B50 1px,transparent 1px);background-size:10% 12.5%;background-position:-1px -1px;transform:perspective(1300px) rotateX(42deg);transform-origin:50% 70%;box-shadow:0 50px 70px -30px rgba(31,28,26,.35);transition:transform .4s cubic-bezier(.2,.7,.2,1)}
-.plate-dz{position:absolute;inset:16% 15%;border:2px dashed #F26B38;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#FCD8C6;text-align:center;font-size:15px;transform:perspective(1300px) rotateX(42deg);transform-origin:50% 70%;transition:transform .4s cubic-bezier(.2,.7,.2,1),background .2s;cursor:pointer;font-family:inherit;background:transparent}
-.plate-dz b{font-size:19px;color:#fff;font-weight:700}
-.plate-dz small{color:#AEB5BC;font-size:12px;direction:ltr}
-#dk.drag .plate-in,#dk.drag .plate-dz{transform:perspective(1300px) rotateX(16deg)}
-#dk.drag .plate-dz{background:rgba(242,107,56,.14);border-style:solid}
-.plate-st{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;text-align:center;padding:0 18%}
-.plate-st .bar{width:70%;height:4px;border-radius:2px;background:#474B50;overflow:hidden}
+.uhero{display:flex;flex-direction:column;align-items:flex-start;height:100%;box-sizing:border-box;padding:clamp(28px,5vh,56px) var(--m) 24px;overflow:auto}
+.uhero h1{font:700 30px/1.2 Heebo,sans-serif;color:#1F1C1A;margin:0}
+.uhero p{font-size:16px;color:#6E6761;margin:6px 0 0}
+.uhero .plate{align-self:center;margin:auto 0}
+.plate{position:relative;width:min(440px,62%,54vh);aspect-ratio:300/312;flex:none;filter:drop-shadow(0 22px 26px rgba(31,28,26,.2)) drop-shadow(0 2px 3px rgba(31,28,26,.15))}
+.plate svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.plate-dz{position:absolute;inset:11% 8% 13%;border:2px dashed transparent;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#3B3222;text-align:center;font:inherit;font-size:14px;background:transparent;cursor:pointer;transition:border-color .2s,background .2s}
+.plate-dz b{font-size:18px;font-weight:700;color:#2A2218}
+.plate-dz small{font-size:12px;color:#5E4F2E;direction:ltr}
+.plate-dz:hover{border-color:rgba(42,34,24,.25)}
+#dk.drag .plate-dz{border-color:#F26B38;background:rgba(242,107,56,.12)}
+.plate-st{position:absolute;inset:11% 8% 13%;display:flex;align-items:center;justify-content:center}
+.plate-st .card{background:rgba(251,249,247,.94);border-radius:14px;padding:16px 18px;text-align:center;color:#1F1C1A;font-size:14px;line-height:1.5;display:flex;flex-direction:column;gap:8px;align-items:center;max-width:90%}
+.plate-st .bar{width:180px;height:4px;border-radius:2px;background:#E6DFD8;overflow:hidden}
 .plate-st .bar span{display:block;height:100%;background:#F26B38;transition:width .2s}
-.plate-st .err{background:#fff;color:#1F1C1A;border-radius:18px;padding:16px 18px;font-size:14px;line-height:1.5}
+#dkA .hm-t{text-align:right!important}
+#dkA .hm-d .lbl{text-align:right!important}
+#dkA .hm-left{justify-content:flex-start!important}
+#dkA .list button{border:1px solid #E1DAD3!important;border-radius:14px!important;background:#fff}
+#dkA .dlb{justify-content:flex-start}
+#dkA .bub-wrap{display:none}
+#dkA .steps,#dkA .meter{display:none}
+#dkA .screen{scrollbar-width:thin;scrollbar-color:#D9D2CB transparent}
+#dkA .btn[data-trackid]{background:transparent;color:#1F1C1A;border:1px solid #D9D2CB;min-height:38px;font-weight:500}
+.alist{margin-top:22px}
+.alist-h{font-size:14px;font-weight:500;margin-bottom:8px}
+.arow{width:100%;display:grid;grid-template-columns:1fr 18px;grid-template-rows:auto 4px;gap:8px 10px;align-items:center;text-align:right;font:inherit;background:#fff;border:1px solid #E1DAD3;border-radius:14px;padding:12px 14px;margin-bottom:8px;cursor:pointer;color:#1F1C1A}
+.arow:hover{border-color:#BFB6AD}
+.arow-t b{display:block;font-size:15px;font-weight:500}.arow-t small{display:block;font-size:13px;color:#6E6761;margin-top:2px}
+.arow-p{grid-column:1;height:4px;border-radius:2px;background:#EDE7E1;overflow:hidden}.arow-p i{display:block;height:100%;border-radius:2px}
+.arow-a{grid-row:1/3;grid-column:2;color:#6E6761}
+.opan{height:100%;box-sizing:border-box;overflow:auto;padding:clamp(28px,5vh,56px) var(--m) 32px}
+.opan-h{display:flex;gap:16px;align-items:center}
+.opan-x{width:64px;height:64px;border-radius:16px;background:#fff;border:1px solid #E1DAD3;display:grid;place-items:center;font-size:13px;font-weight:700;color:#6E6761;flex:none}
+.opan h2{font:700 30px/1.2 Heebo,sans-serif;margin:0;color:#1F1C1A}
+.opan-h small{font-size:15px;color:#6E6761}
+.opan-st{margin:26px 0 8px;font-size:17px}
+.osteps{list-style:none;margin:18px 0 30px;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:0}
+.osteps li{position:relative;padding-top:22px;font-size:13px;color:#A39A92}
+.osteps li::before{content:"";position:absolute;top:5px;right:0;left:0;height:2px;background:#E1DAD3}
+.osteps li::after{content:"";position:absolute;top:0;right:0;width:12px;height:12px;border-radius:50%;background:#F3EFEB;border:2px solid #D2C9C0;box-sizing:border-box}
+.osteps li.done{color:#1F1C1A}.osteps li.done::before{background:#1F1C1A}.osteps li.done::after{background:#1F1C1A;border-color:#1F1C1A}
+.osteps li.cur{color:#1F1C1A;font-weight:700}.osteps li.cur::after{background:#F26B38;border-color:#F26B38}
+.opan dl{display:grid;grid-template-columns:150px 1fr;gap:0;margin:0;max-width:720px;border-top:1px solid #E1DAD3}
+.opan dt,.opan dd{margin:0;padding:12px 0;border-bottom:1px solid #E1DAD3;font-size:15px}
+.opan dt{color:#6E6761}
+.opan-note{margin-top:20px;padding:12px 16px;border-radius:12px;background:#FBEDE5;color:#8A3412;max-width:720px}
+.opan-empty{height:100%;display:grid;place-items:center;color:#6E6761;font-size:16px}
 body.desk button:focus-visible,body.desk a:focus-visible{outline:3px solid #F26B38;outline-offset:2px}
 @media (max-height:720px){.h2 h1{font-size:44px}}
 @media (prefers-reduced-motion:reduce){.plate-in,.plate-dz,#dkA,.how{transition:none}}
 `;
 
-function plateHTML(){const a=S.a;let st='';
- if(a.err)st=`<div class="plate-st"><div class="err" role="alert"><b>${esc(a.err.t)}</b><br>${a.err.m}<div style="margin-top:10px"><button class="btn-u" data-dkpick="1">בחירת קובץ אחר</button></div></div></div>`;
- else if(a.file&&(a.up<100||a.parsing||!a.model))st=`<div class="plate-st" aria-live="polite"><b style="font-size:18px">${esc(a.file)}</b><div class="bar"><span style="width:${a.up<100?a.up:100}%"></span></div><span style="color:#BFC7CE;font-size:14px">${a.up<100?'מעלים את הקובץ…':a.server?'הקובץ יעובד אצלנו':'קוראים את המודל…'}</span></div>`;
- return `<div class="plate"><div class="plate-in"></div>${st||`<button class="plate-dz" data-dkpick="1"><b>גררו לכאן את הקובץ</b><span>או לחצו לבחירה מהמחשב</span><small>Rhino · SketchUp · Revit · STL · OBJ · 3MF</small></button>`}</div>`}
+const PEI=`<svg viewBox="0 0 300 312" aria-hidden="true"><defs>
+<linearGradient id="peiG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#CDB781"/><stop offset=".55" stop-color="#BBA26A"/><stop offset="1" stop-color="#A88E57"/></linearGradient>
+<filter id="peiT" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="1.15" numOctaves="2" seed="7" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 .16 0 0 0 0 .13 0 0 0 0 .07 0 0 0 .9 -.28" result="g"/><feComposite in="g" in2="SourceGraphic" operator="in" result="gr"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="gr"/></feMerge></filter>
+<linearGradient id="peiS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+<path d="M18 22H118L126 10H174L182 22H282Q290 22 290 30V288L276 302H24L10 288V30Q10 22 18 22Z" fill="url(#peiG)" filter="url(#peiT)"/>
+<path d="M18 22H118L126 10H174L182 22H282Q290 22 290 30V288L276 302H24L10 288V30Q10 22 18 22Z" fill="url(#peiS)"/>
+<rect x="138" y="14" width="24" height="4" rx="2" fill="#7E6A3F" opacity=".55"/>
+<rect x="104" y="288" width="92" height="9" rx="2" fill="#F4EEDF" opacity=".85"/>
+<text x="150" y="295" text-anchor="middle" font-family="Heebo,sans-serif" font-size="6.5" fill="#5E4F2E" direction="ltr">256 × 256 mm · PEI</text></svg>`;
 
-function userHome(){return `<section class="uhero"><h1>מה מדפיסים היום?</h1><p>גוררים את המודל על משטח ההדפסה ורואים מיד באיזה גודל הוא ייצא.</p>${plateHTML()}</section>`}
+function plateHTML(){const a=S.a;let st='';
+ if(a.err)st=`<div class="plate-st"><div class="card" role="alert"><b>${esc(a.err.t)}</b><span>${a.err.m}</span><button class="btn-u" data-dkpick="1">בחירת קובץ אחר</button></div></div>`;
+ else if(a.file&&(a.up<100||a.parsing||!a.model))st=`<div class="plate-st" aria-live="polite"><div class="card"><b>${esc(a.file)}</b><div class="bar"><span style="width:${a.up<100?a.up:100}%"></span></div><span style="color:#6E6761">${a.up<100?'מעלים את הקובץ…':a.server?'הקובץ יעובד אצלנו':'קוראים את המודל…'}</span></div></div>`;
+ return `<div class="plate">${PEI}${st||`<button class="plate-dz" data-dkpick="1"><b>גוררים לכאן את הקובץ</b><span>או לחיצה לבחירה מהמחשב</span><small>Rhino · SketchUp · Revit · STL · OBJ · 3MF</small></button>`}</div>`}
+
+function userHome(){return `<section class="uhero"><h1>הזמנה חדשה</h1><p>גוררים קובץ למשטח, או בוחרים מהמחשב.</p>${plateHTML()}</section>`}
 
 const HOW=`<aside class="how" aria-label="איך זה עובד"><button class="dkA-close" style="display:block;margin:0 0 0 auto" data-dkclose="1" aria-label="סגירה">✕</button>
  <h2>איך זה עובד</h2><ol>
@@ -139,6 +182,17 @@ function syncB(){const a=S.a;
  if(!a.file){const pl=B.querySelector('.uhero .plate');if(!pl)B.innerHTML=userHome();else pl.outerHTML=plateHTML();return}
  B.innerHTML=`<div class="dk-stage">${plateHTML()}</div>`}
 
+const STEPS=['נשלחה לתמחור','מחיר סופי ואישור','בהכנה ובהדפסה','מוכן','נמסר'];
+function stepOf(st){return st==='quote'?0:['unpaid','paywait'].includes(st)?1:['queued','prep','printing','finishing'].includes(st)?2:['ready','shipped'].includes(st)?3:st==='delivered'?4:-1}
+function orderPanel(){const O=S.orders||[];if(!O.length)return `<div class="opan-empty">עוד אין הזמנות. הזמנה חדשה מתחילה בסרגל למעלה.</div>`;
+ const id=S.scr==='track'&&S.track?S.track.id:S.scr==='quote'?S.quoteId:null;
+ const o=O.find(x=>x.id===id)||O.find(x=>x.state!=='past')||O[0],r=o.db||{},k=stepOf(r.status),sum=(r.spec&&r.spec.summary)||[];
+ const line=window.__massaStLine?window.__massaStLine(o):'';
+ return `<section class="opan" aria-label="פרטי ההזמנה"><div class="opan-h"><div class="opan-x" aria-hidden="true">${esc((o.ext||'3D').toUpperCase())}</div><div><h2>${esc(o.name)}</h2><small>#${o.id} · ${o.price} ₪${o.arr?` · ${o.recv==='ship'?'יגיע עד':'מוכן לאיסוף'} ${H.fmt(o.arr)}`:''}</small></div></div>
+ ${line?`<div class="opan-st">${esc(line)}</div>`:''}
+ ${k>=0?`<ol class="osteps">${STEPS.map((t,i)=>`<li class="${i<k?'done':i===k?'cur':''}">${t}</li>`).join('')}</ol>`:`<div class="opan-note">${r.status==='failed'?'ההדפסה נכשלה. פרטים והמשך בהזמנה שבפאנל.':'ההזמנה בוטלה.'}</div>`}
+ ${sum.length?`<dl>${sum.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`:''}</section>`}
+
 function sync(){if(!on)return;const u=isUser();
  if(u!==wasUser){root.classList.remove('auth','how');heroBuilt=false;wasUser=u;
   if(u&&pendingTab){const t=pendingTab;pendingTab=null;setTimeout(()=>{S.hist=[];S.scr=t;H.get('render')()},0)}}
@@ -148,6 +202,7 @@ function sync(){if(!on)return;const u=isUser();
  root.querySelector('.dk-acc span').textContent=u?'החשבון שלי':'כניסה';
  setInert();
  if(!u){if(!heroBuilt){vkey=null;B.innerHTML=heroHTML()+HOW;heroBuilt=true;runHero();setInert()}return}
+ if(['orders','track','quote'].includes(S.scr)){vkey=null;B.innerHTML=orderPanel();return}
  syncB()}
 
 function setInert(){const u=isUser(),h=root.querySelector('.how');A.inert=!u&&!root.classList.contains('auth');if(h)h.inert=!root.classList.contains('how')}

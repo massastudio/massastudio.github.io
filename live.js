@@ -86,11 +86,17 @@ function liveBubbles(){const act=S.orders.filter(o=>o.state!=='past');if(!act.le
   p=st==='run'?(stt==='printing'?Math.max(8,Math.min(95,r.print_progress||0)):stt==='finishing'?95:stt==='prep'?30:20):st==='wait'?15:100,c=st==='err'?'#D92626':st==='ok'?'#1E9E57':st==='wait'?'#9aa7b4':'#2F6FED';
   return `<button class="bub" style="--c:${c};--p:${p}" ${pend?'data-tab="orders"':`data-trackid="${o.id}"`} aria-label="${esc(o.name)}: ${esc(stLine(o))}"><span>${svg('cube',26)}</span>${st==='ok'?'<b style="background:#1E9E57">✓</b>':st==='err'?'<b style="background:#D92626">!</b>':st==='wait'?'<b style="background:#5b6673">…</b>':''}</button>`};
  const shown=act.slice(0,act.length>3?2:3);return `<div class="bub-wrap ${S.bubSide||'right'}" id="bubw">${shown.map(one).join('')}${act.length>3?`<button class="bub more" style="--c:#1B2530;--p:100" data-tab="orders">+${act.length-2}</button>`:''}</div>`}
+/* במחשב: רשימת הזמנות פעילות במקום עיגולי הסטטוס הצפים */
+function liveActiveList(){const act=S.orders.filter(o=>o.state!=='past');if(!act.length)return '';
+ const one=o=>{const r=o.db,stt=r.status,pend=o.state!=='active',st=pend?'wait':stt==='failed'?'err':['ready','shipped'].includes(stt)?'ok':'run',
+  p=st==='run'?(stt==='printing'?Math.max(8,Math.min(95,r.print_progress||0)):stt==='finishing'?95:stt==='prep'?30:20):st==='wait'?15:100,c=st==='err'?'#C9372C':st==='ok'?'#1E6B3F':st==='wait'?'#A39A92':'#F26B38';
+  return `<button class="arow" ${pend?'data-tab="orders"':`data-trackid="${o.id}"`}><span class="arow-t"><b>${esc(o.name)}</b><small>${esc(stLine(o))}</small></span><span class="arow-p" aria-hidden="true"><i style="width:${p}%;background:${c}"></i></span><span class="arow-a" aria-hidden="true">←</span></button>`};
+ return `<div class="alist"><div class="alist-h">הזמנות פעילות</div>${act.map(one).join('')}</div>`}
 SC.home=()=>{const act=S.orders.filter(o=>o.state!=='past');
  return {body:`<div class="hm" style="${act.length?'padding-bottom:84px':''}"><h2 class="hm-t" style="margin:0!important">שלום${firstName()?', '+esc(firstName()):''}</h2>
  <div class="hm-d" style="margin:22px 0 4px"><div class="lbl" style="text-align:center">תאריך הגשה</div><button class="field big dlb" data-dlopen="1">${svg('cal',18)}<span class="${S.deadline?'':'ph0'}">${S.deadline?fmtD(S.deadline):'בחר/י תאריך הגשה'}</span></button>${S.deadline?`<div class="hm-left" style="justify-content:center"><i></i>${leftTxt(daysLeft())}</div>`:''}</div>
  ${act.length?'':`<div class="empty" style="padding:22px 6px"><p style="margin:0"><b>עוד אין הזמנות פעילות</b></p></div>`}
- <div class="list" style="margin-top:12px"><button data-go="path"><span>המועדון שלי<small>${S.points} נקודות למימוש</small></span><span>←</span></button></div></div>${liveBubbles()}`,side:['האזור האישי','','']}};
+ ${document.body.classList.contains('desk')?liveActiveList():''}<div class="list" style="margin-top:12px"><button data-go="path"><span>המועדון שלי<small>${S.points} נקודות למימוש</small></span><span>←</span></button></div></div>${document.body.classList.contains('desk')?'':liveBubbles()}`,side:['האזור האישי','','']}};
 SC.quote=()=>{const o=S.orders.find(x=>x.id===S.quoteId);if(!o)return {title:'הצעה סופית',body:'<p class="sub">לא נמצאה הזמנה.</p>'};const r=o.db,l=(r.lines||[]),d=r.est_price!=null?r.price-r.est_price:null;
  return {title:'הצעה סופית',sub:`${esc(o.name)} · #${o.id}`,body:`<div class="banner ok">הכנו את הקובץ להדפסה. זה המחיר הסופי, והוא לא ישתנה.</div>
  <div class="rec">${l.map(x=>`<div><span>${esc(x[0])}</span><span>${x[1]===0?'כלול':(x[1]<0?'−':'')+Math.abs(x[1])+' ₪'}</span></div>`).join('')}<div class="tot"><span>סה"כ</span><span>${r.price} ₪</span></div></div>
@@ -279,6 +285,7 @@ async function savePending(sess){if(!sess)return;let p=null;try{p=JSON.parse(loc
  if(!p||!sess.user||(sess.user.email||'').toLowerCase()!==p.email)return;
  const {error}=await sb.from('profiles').update(Object.assign({full_name:p.name,phone:p.phone},p.purpose?{purpose:p.purpose}:{})).eq('id',sess.user.id);if(!error)try{localStorage.removeItem('massa-pending')}catch(_){}}
 window.__massaUser=()=>!!L.user;
+window.__massaStLine=o=>stLine(o);
 window.__massaLogin=(mode,note)=>{const g=L.login;if(mode)g.mode=mode;g.note=note||'';g.err='';if(g.step!=='code')g.step='email';L.focused=false;render()};
 window.__massaReload=async()=>{if(L.user){await loadOrders();render()}};
 /* ---------- התחלה ---------- */
