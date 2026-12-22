@@ -167,9 +167,9 @@ function startHint(){const sc=document.getElementById('screen'),b=sc&&sc.querySe
 /* ---------- סיכום: כתובת למשלוח ---------- */
 const _aPay=H.get('aPayHTML');
 H.set('aPayHTML',function(){let h=_aPay();
- h=h.replace('<div class="lbl">מחיר</div>','<div class="lbl">הערכת מחיר</div>').replace(/<span>סה"כ<\/span>/,'<span>סה"כ משוער</span>')
-  .replace(/<div class="banner ok">המחיר סופי ולא ישתנה אחרי ההדפסה<\/div>|<div class="banner" role="status">המחיר סופי, חוץ מהתיקון הידני[^<]*<\/div>/,'<div class="banner" role="status"><b>זו הערכה.</b> אחרי ששולחים, נכין את הקובץ להדפסה ונשלח לך מחיר סופי ומועד. משלמים רק אחרי שתאשרי, ואפשר לבטל בלי עלות.</div>')
-  .replace('אחרי האישור תקבלי קוד או קישור לתשלום','משלמים אחרי שתאשרי את המחיר הסופי').replace('<b>תקבלי ','<b>תקבלי כ-');if(S.a.recv==='ship')h+=`<div class="lbl">כתובת למשלוח</div><div class="field big"><input id="shipaddr" autocomplete="street-address" maxlength="200" placeholder="רחוב, מספר, עיר" value="${esc(S.a.shipAddr||'')}" aria-label="כתובת למשלוח" style="width:100%"></div>`;return h});
+ h=h.replace('<div class="lbl">מחיר</div>','<div class="lbl">הערכת מחיר</div>').replace(/<span>סה"כ/,'<span>סה"כ משוער')
+  .replace(/<div class="banner ok">המחיר סופי ולא ישתנה אחרי ההדפסה<\/div>|<div class="banner" role="status">המחיר סופי, חוץ מהתיקון הידני[^<]*<\/div>/,'<div class="banner" role="status"><b>זו הערכה.</b> אחרי ששולחים, נכין את הקובץ להדפסה ונשלח מחיר סופי ומועד. משלמים רק אחרי אישור המחיר, ואפשר לבטל לפני כן בלי עלות.</div>')
+  .replace('אחרי האישור תקבלי קוד או קישור לתשלום','משלמים אחרי אישור המחיר הסופי').replace('<b>תקבלי ','<b>תקבלי כ-');if(S.a.recv==='ship')h+=`<div class="lbl">כתובת למשלוח</div><div class="field big"><input id="shipaddr" autocomplete="street-address" maxlength="200" placeholder="רחוב, מספר, עיר" value="${esc(S.a.shipAddr||'')}" aria-label="כתובת למשלוח" style="width:100%"></div>`;return h});
 document.addEventListener('input',e=>{const id=e.target.id,g=L.login;if(id==='shipaddr')S.a.shipAddr=e.target.value;else if(id==='lgn')g.name=e.target.value;else if(id==='lgp')g.phone=e.target.value;else if(id==='lge')g.email=e.target.value});
 
 /* ---------- שליחת הזמנה אמיתית ---------- */
