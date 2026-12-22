@@ -286,6 +286,7 @@ async function savePending(sess){if(!sess)return;let p=null;try{p=JSON.parse(loc
  const {error}=await sb.from('profiles').update(Object.assign({full_name:p.name,phone:p.phone},p.purpose?{purpose:p.purpose}:{})).eq('id',sess.user.id);if(!error)try{localStorage.removeItem('massa-pending')}catch(_){}}
 window.__massaUser=()=>!!L.user;
 window.__massaStLine=o=>stLine(o);
+window.__massaActive=()=>liveActiveList();window.__massaFirst=()=>firstName();
 window.__massaLogin=(mode,note)=>{const g=L.login;if(mode)g.mode=mode;g.note=note||'';g.err='';if(g.step!=='code')g.step='email';L.focused=false;render()};
 window.__massaReload=async()=>{if(L.user){await loadOrders();render()}};
 /* ---------- התחלה ---------- */

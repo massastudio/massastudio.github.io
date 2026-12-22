@@ -24,7 +24,9 @@ body.desk #dk{display:grid;grid-template-rows:64px minmax(0,1fr);height:100vh;co
 .dk-nav button:hover,.dk-acc:hover{background:rgba(31,28,26,.05)}
 .dk-acc{justify-self:end;display:flex;align-items:center;gap:8px}
 .dk-main{position:relative;display:grid;grid-template-columns:420px minmax(0,1fr);min-height:0;overflow:clip}
-#dk[data-mode="hero"] .dk-main{display:block}
+#dk[data-mode="hero"] .dk-main,#dk[data-mode="uhome"] .dk-main{display:block}
+#dk[data-mode="uhome"] #dkB{position:absolute;inset:0}
+#dk[data-mode="uhome"] #dkA{display:none}
 #dk[data-mode="hero"] #dkB{position:absolute;inset:0}
 #dkA{background:#FBF9F7;min-height:0;display:flex;flex-direction:column;box-shadow:0 0 0 1px rgba(31,28,26,.08);z-index:4}
 #dk[data-mode="hero"] #dkA{position:absolute;top:0;bottom:0;left:0;width:440px;transform:translateX(-104%);transition:transform .42s cubic-bezier(.2,.75,.2,1),box-shadow .42s;box-shadow:none}
@@ -68,6 +70,17 @@ body.desk #dk{display:grid;grid-template-rows:64px minmax(0,1fr);height:100vh;co
 .btn-o{font:inherit;font-size:16px;font-weight:500;background:#F26B38;color:#fff;border:0;border-radius:980px;padding:13px 32px;cursor:pointer}
 .btn-o:hover{background:#E05A28}
 .btn-u{font:inherit;font-size:16px;font-weight:500;background:none;border:0;border-bottom:1px solid rgba(31,28,26,.35);color:#1F1C1A;cursor:pointer;padding:0 0 2px}
+.uh{position:absolute;top:0;right:0;bottom:0;width:min(460px,40%);padding:clamp(32px,6vh,72px) var(--m) 32px 0;display:flex;flex-direction:column;gap:10px;overflow:auto}
+.uh h1{font:700 clamp(40px,3.8vw,60px)/1.1 Heebo,sans-serif;color:#1F1C1A;margin:0;letter-spacing:-.5px}
+.uh-dl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:17px;color:#6E6761;margin:4px 0 14px}
+.uh-dl b{color:#1F1C1A;font-weight:500}
+.uh-dl input{font:inherit;font-size:14px;color:#1F1C1A;border:1px solid #D9D2CB;border-radius:980px;padding:4px 12px;background:rgba(255,255,255,.7)}
+.uh .cta{display:flex;gap:22px;align-items:center;margin-bottom:22px}
+.uh-card{background:rgba(251,249,247,.86);-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);border:1px solid rgba(31,28,26,.08);border-radius:18px;padding:16px}
+.uh-card .alist{margin:0}.uh-card .arow{background:#fff}
+.uh-club{display:flex;justify-content:space-between;align-items:center;width:100%;font:inherit;font-size:15px;color:#1F1C1A;background:none;border:0;border-top:1px solid #E6DFD8;padding:12px 2px 0;margin-top:6px;cursor:pointer}
+.uh-club small{color:#6E6761;font-size:13px}
+.uh-empty{font-size:15px;color:#6E6761;margin:0 0 4px}
 .how{position:absolute;top:0;bottom:0;left:0;width:min(520px,92vw);box-sizing:border-box;background:#FBF9F7;z-index:4;padding:24px 36px;overflow:auto;transform:translateX(-104%);transition:transform .42s cubic-bezier(.2,.75,.2,1),box-shadow .42s;box-shadow:none}
 #dk.how .how{transform:none;box-shadow:0 30px 80px rgba(31,28,26,.22)}
 .how h2{font:700 30px Heebo,sans-serif;margin:8px 0 22px}
@@ -151,6 +164,12 @@ function plateHTML(){const a=S.a;let st='';
  else if(a.file&&(a.up<100||a.parsing||!a.model))st=`<div class="plate-st" aria-live="polite"><div class="card"><b>${esc(a.file)}</b><div class="bar"><span style="width:${a.up<100?a.up:100}%"></span></div><span style="color:#6E6761">${a.up<100?'מעלים את הקובץ…':a.server?'הקובץ יעובד אצלנו':'קוראים את המודל…'}</span></div></div>`;
  return `<div class="plate">${PEI}${st||`<button class="plate-dz" data-dkpick="1"><b>גוררים לכאן את הקובץ</b><span>או לחיצה לבחירה מהמחשב</span><small>Rhino · SketchUp · Revit · STL · OBJ · 3MF</small></button>`}</div>`}
 
+function userPanel(){const f=window.__massaFirst?window.__massaFirst():'',dl=S.deadline,act=window.__massaActive?window.__massaActive():'';
+ const left=dl?Math.ceil((new Date(dl)-new Date(new Date().toDateString()))/864e5):null;
+ return `<h1>שלום${f?', '+esc(f):''}</h1>
+ <div class="uh-dl">${dl?`<span>ההגשה <b>${H.fmtD(dl)}</b>${left!=null&&left>=0?` · עוד ${left===0?'היום':left===1?'יום אחד':left+' ימים'}`:''}</span>`:'<span>תאריך הגשה</span>'}<input type="date" id="dl" aria-label="תאריך הגשה" value="${dl?String(dl).slice(0,10):''}"></div>
+ <div class="cta"><button class="btn-o" data-tab="a_upload">הזמנה חדשה</button><button class="btn-u" data-tab="orders">ההזמנות שלי</button></div>
+ <div class="uh-card">${act||'<p class="uh-empty">עוד אין הזמנות פעילות.</p>'}<button class="uh-club" data-go="path"><span>המועדון שלי</span><small>${S.points||0} נקודות למימוש ←</small></button></div>`}
 function userHome(){return `<section class="uhero"><h1>הזמנה חדשה</h1><p>גוררים קובץ למשטח, או בוחרים מהמחשב.</p>${plateHTML()}</section>`}
 
 const HOW=`<aside class="how" aria-label="איך זה עובד"><button class="dkA-close" style="display:block;margin:0 0 0 auto" data-dkclose="1" aria-label="סגירה">✕</button>
@@ -160,8 +179,9 @@ const HOW=`<aside class="how" aria-label="איך זה עובד"><button class="d
  <li><b>אוספים את המודל</b><span>מדפיסים ב-Bambu Lab X2D, ב-PLA מאט. איסוף בטכניון, בניין סגו, או משלוח.</span></li>
  </ol><button class="btn-o" data-dkauth="signup">הרשמה</button></aside>`;
 
-function heroHTML(){return `<section class="h2" aria-label="מעלים קובץ, מקבלים מודל"><div class="hph" aria-hidden="true"></div><div class="hwf" aria-hidden="true"></div><div class="hnz" aria-hidden="true"></div>
- <div class="htx"><h1>מעלים קובץ, מקבלים מודל</h1><p>הדפסת מודלים לסטודנטים לאדריכלות</p>
+function heroHTML(user){const layers='<div class="hph" aria-hidden="true"></div><div class="hwf" aria-hidden="true"></div><div class="hnz" aria-hidden="true"></div>';
+ if(user)return `<section class="h2" aria-label="האזור האישי">${layers}<div class="uh"></div></section>`;
+ return `<section class="h2" aria-label="מעלים קובץ, מקבלים מודל">${layers}<div class="htx"><h1>מעלים קובץ, מקבלים מודל</h1><p>הדפסת מודלים לסטודנטים לאדריכלות</p>
  <div class="cta"><button class="btn-o" data-dkauth="signup">הרשמה</button><button class="btn-u" data-dkhow="1">איך זה עובד</button></div></div></section>`}
 
 /* ראש ההדפסה: נכנס מימין ונעצר ב-42%, ואחר כך עוקב קלות אחרי העכבר */
@@ -222,7 +242,9 @@ function sync(){if(!on)return;const u=isUser();
  root.querySelector('.dk-acc span').textContent=u?'החשבון שלי':'כניסה';
  setInert();
  {const pr=A.querySelector('.prog');if(pr){const n=pr.children.length,k=pr.querySelectorAll('.on').length;pr.setAttribute('data-l','שלב '+k+' מתוך '+n)}}
- if(!u){if(!heroBuilt){vkey=null;B.innerHTML=heroHTML()+HOW;heroBuilt=true;runHero();setInert()}return}
+ if(!u){if(heroBuilt!=='out'){vkey=null;B.innerHTML=heroHTML()+HOW;heroBuilt='out';runHero();setInert()}return}
+ if(S.scr==='home'){root.dataset.mode='uhome';if(heroBuilt!=='in'){vkey=null;B.innerHTML=heroHTML(true);heroBuilt='in';runHero()}const p=B.querySelector('.uh');if(p)p.innerHTML=userPanel();return}
+ heroBuilt=false;
  if(['orders','track','quote'].includes(S.scr)){vkey=null;B.innerHTML=orderPanel();return}
  syncB()}
 
