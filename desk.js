@@ -149,6 +149,7 @@ body.desk #dk{display:grid;grid-template-rows:64px minmax(0,1fr);height:100vh;co
 #dkA .pv,#dkA .pv + .sub{display:none!important}
 #dkA .steps,#dkA .meter{display:none}
 #dkA .screen{scrollbar-width:thin;scrollbar-color:#D9D2CB transparent}
+#dkA .fzt .btn{min-height:32px;padding:0 14px;font-size:13px}
 #dkA .btn[data-trackid]{background:transparent;color:#1F1C1A;border:1px solid #D9D2CB;min-height:38px;font-weight:500}
 .alist{margin-top:22px}
 .alist-h{font-size:14px;font-weight:500;margin-bottom:8px}

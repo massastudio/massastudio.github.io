@@ -175,6 +175,7 @@ function prepItems(o){const sp=o.spec||{},cols=usedColors(o),it=[],nm=id=>{const
   it.push(['ams','טעינת הצבעים ב-AMS',cols.length?cols.map((c,i)=>`שקע ${i+1}: ${nm(c)}`).join(' · '):'שקע 1: לבן']);
   const fz=sp.fuzzy||{};Object.entries(fz).forEach(([t,f])=>{const names=(sp.bodies||[]).map((b,i)=>b.texture===t?'body_'+(i+1):null).filter(Boolean);
     it.push(['fz_'+t,`Fuzzy Skin ל${texName(t)}`,`לבחור ברשימת Objects את ${names.slice(0,6).join(', ')}${names.length>6?' ועוד '+(names.length-6):''}, קליק ימני ← הוספת הגדרות ← Fuzzy skin: ${f.mode==='holes'?'Contour and hole':'Contour'} · Thickness ${f.th} מ״מ · Point distance ${f.pd} מ״מ`])});
+  if((sp.textures||[]).includes('stone'))it.push(['stone','בדיקת קיר האבן ב-Preview','התבליט כבר חרוט במודל, ואין צורך להפעיל Fuzzy Skin. לוודא שהמישקים בין האבנים נראים']);
   if(o.parts>1)it.push(['cut',`חיתוך ל-${o.parts} חלקים`,'המודל גדול ממשטח ה-X2D (25.6 × 25.6 ס״מ)']);
   if(sp.plot)it.push(['plot','מגרש ההתערבות',sp.plot.summary||'']);
   if(sp.fix==='team'&&sp.fix_manual)it.push(['fix','תיקון ידני של הקובץ','לפי הצעת המחיר שאושרה']);
@@ -182,7 +183,7 @@ function prepItems(o){const sp=o.spec||{},cols=usedColors(o),it=[],nm=id=>{const
   return it}
 /* טופס ההצעה הסופית: הזמן והגרמים מהסלייסר. המחיר עצמו מחושב בשרת (staff_quote), כאן רק תצוגה מקדימה */
 function quotePreview(o,h,g,fx){const p=S.settings.pricing||{},sp=o.spec||{};let t=0;if(!(h>0&&g>0))return null;
-  t+=Math.round(+p.open_fee||0)+Math.round(g*(+p.per_gram||0))+Math.round(h*(+p.per_hour||0));const nc=(sp.colors||['white']).length+((sp.textures||[]).includes('stone')?1:0);if(nc>1)t+=(nc-1)*(+p.extra_color||0);
+  t+=Math.round(+p.open_fee||0)+Math.round(g*(+p.per_gram||0))+Math.round(h*(+p.per_hour||0));const nc=(sp.colors||['white']).length;if(nc>1)t+=(nc-1)*(+p.extra_color||0);
   if(fx>0)t+=fx;if(o.recv==='ship')t+=sp.ship_zone==='other'?(+p.ship_other||0):(+p.ship_haifa||0);t-=Math.min(o.redeem_points||0,Math.max(0,t));return t}
 function quoteForm(o,ok){const sp=o.spec||{},man=sp.fix==='team'&&sp.fix_manual;
   return `<form class="panel" id="qform" data-oid="${o.id}" style="margin-top:12px"><h4 style="margin:0 0 8px">הצעה סופית לסטודנטית</h4>
@@ -252,14 +253,14 @@ function stockView(){
     <div class="color ${c.in_stock?'':'out'}"><span class="sw" style="background:${c.hex}"></span><span class="nm">${esc(c.name)}<br><span class="sub">${esc(c.family)}</span></span>
     <button class="sw2" role="switch" aria-checked="${c.in_stock}" aria-label="${esc(c.name)} במלאי" data-stock="${c.id}"></button></div>`).join('')}</div></div>`;
 }
-const PRICE_F = [['open_fee','פתיחת הזמנה (₪) · בדיקה, הכנה, ניקוי והרכבה'],['per_gram','חומר, לגרם (₪)'],['per_hour','זמן מדפסת, לשעה (₪)'],['extra_color','צבע נוסף, כולל אבן (₪)'],['ship_haifa','משלוח בחיפה (₪)'],['ship_other','משלוח מחוץ לחיפה (₪)'],['max_colors','מספר צבעים מרבי בהדפסה']];
+const PRICE_F = [['open_fee','פתיחת הזמנה (₪) · בדיקה, הכנה, ניקוי והרכבה'],['per_gram','חומר, לגרם (₪)'],['per_hour','זמן מדפסת, לשעה (₪)'],['extra_color','צבע נוסף (₪)'],['ship_haifa','משלוח בחיפה (₪)'],['ship_other','משלוח מחוץ לחיפה (₪)'],['max_colors','מספר צבעים מרבי בהדפסה']];
 const SCHED_F = [['hours_per_day','שעות הדפסה ביום'],['lead_days','ימים מינימליים עד מסירה רגילה'],['ship_days','ימי עסקים למשלוח'],['keep_days','ימים לשמירת הזמנה לאיסוף']];
 function settingsView(){
   const p=S.settings.pricing||{}, s=S.settings.schedule||{}, k=S.settings.pickup||{}, b=S.settings.bit||{};
   const f=(grp,arr,v)=>arr.map(([key,l])=>`<label class="field">${l}<input class="in" type="number" step="any" min="0" data-set="${grp}.${key}" value="${v[key]??''}"></label>`).join('');
   return `<div class="bar"><h1>מחירים והגדרות</h1><span class="sp"></span><button class="btn" data-savesettings="1">שמירה</button></div>
   <div class="panel"><h2>מחירים</h2><div class="grid2">${f('pricing',PRICE_F,p)}</div></div>
-  <div class="panel"><h2>טקסטורות</h2><p class="sub" style="margin-top:0">מחוספס ובטון לא מחויבים בנפרד: זמן ההדפסה הנוסף שלהם נכנס לחיוב לפי שעה. אבן מחויבת כצבע נוסף.</p></div>
+  <div class="panel"><h2>טקסטורות</h2><p class="sub" style="margin-top:0">טקסטורות לא מחויבות בנפרד: זמן ההדפסה הנוסף שלהן נכנס לחיוב לפי שעה.</p></div>
   <div class="panel"><h2>זמנים</h2><div class="grid2">${f('schedule',SCHED_F,s)}</div></div>
   <div class="panel"><h2>איסוף ותשלום</h2><div class="grid2">
    <label class="field">מקום האיסוף<input class="in" data-set="pickup.text" value="${esc(k.text)}"></label>
@@ -312,7 +313,7 @@ function drawerHTML(){
   ${(sp.summary&&sp.summary.length)||sp.crop||sp.deleted||(sp.layers&&sp.layers.length)?`<div class="blk"><h4>מה הסטודנטית בחרה</h4>${(sp.summary||[]).map(r=>`<div class="ev"><b>${esc(r[0])}</b>: ${esc(r[1])}</div>`).join('')}${sp.layers&&sp.layers.length?`<div class="ev"><b>שכבות להדפסה</b>: ${sp.layers.map(esc).join(', ')}</div>`:''}${sp.crop?'<div class="ev"><b>גבול הדפסה</b>: סומן גבול, ומה שמחוצה לו לא מודפס</div>':''}${sp.deleted?`<div class="ev"><b>פרטים שנמחקו</b>: ${sp.deleted} פעולות מחיקה בקובץ</div>`:''}${sp.fix==='team'?`<div class="ev"><b>תיקון קובץ</b>: ${sp.fix_manual?'ידני, בהצעת מחיר':'אוטומטי'}</div>`:''}<p class="sub" style="margin:6px 0 0">הקובץ שמור כמו שהועלה. החיתוך, המחיקות והתיקונים מתוארים כאן.</p></div>`:''}
   <div class="blk"><h4>צבעים לטעינה במדפסת</h4>${cols.length?cols.map((id,i)=>{const c=colorOf(id);return `<div class="slot"><b>שקע ${i+1}</b><span class="sw" style="background:${c?c.hex:'#ccc'}"></span>${esc(c?c.name:id)}${c&&!c.in_stock?' <span class="tag red">חסר במלאי</span>':''}</div>`}).join(''):'<p class="sub">צבע אחד, לבן כברירת מחדל.</p>'}
    ${bodies.length>1?`<details style="margin-top:6px"><summary class="sub">צבע לכל גוש (${bodies.length})</summary>${bodies.map(b=>{const c=colorOf(b.color);return `<div class="ev"><span class="sw" style="background:${c?c.hex:'#ccc'}"></span> ${esc(b.name)}${b.texture&&b.texture!=='smooth'?' · '+esc(texName(b.texture)):''}</div>`}).join('')}</details>`:''}</div>
-  ${Object.keys(tex).length?`<div class="blk"><h4>טקסטורות</h4>${Object.entries(tex).map(([t,n])=>{const f=sp.fuzzy&&sp.fuzzy[t];return `<div class="ev"><b>${esc(texName(t))}</b>: ${n.map(esc).join(', ')}${f?`<div class="sub" style="margin:2px 0 0">Fuzzy Skin: עובי ${f.th} מ״מ · מרחק נקודות ${f.pd} מ״מ · ${f.mode==='holes'?'Contour and hole':'Contour'}</div>`:''}</div>`}).join('')}</div>`:''}
+  ${Object.keys(tex).length?`<div class="blk"><h4>טקסטורות</h4>${Object.entries(tex).map(([t,n])=>{const f=sp.fuzzy&&sp.fuzzy[t],rl=t==='stone'&&sp.relief&&sp.relief.stone;return `<div class="ev"><b>${esc(texName(t))}</b>: ${n.map(esc).join(', ')}${f?`<div class="sub" style="margin:2px 0 0">Fuzzy Skin: עובי ${f.th} מ״מ · מרחק נקודות ${f.pd} מ״מ · ${f.mode==='holes'?'Contour and hole':'Contour'}</div>`:''}${rl?`<div class="sub" style="margin:2px 0 0">תבליט בתוך הקובץ: אבן ${rl.pd} מ״מ · עומק ${rl.th} מ״מ</div>`:''}</div>`}).join('')}</div>`:''}
   ${sp.plot?`<div class="blk"><h4>מגרש ההתערבות</h4><div class="ev">${esc(sp.plot.summary||'')}</div></div>`:''}
   <div class="blk"><h4>חיוב</h4><table><tbody>${(o.lines||[]).map(l=>`<tr><td>${esc(l[0])}</td><td style="text-align:end;white-space:nowrap">${l[2]==='tbd'?'ייקבע':l[2]==='quote'?'הצעת מחיר':l[1]+' ₪'}</td></tr>`).join('')}
    <tr><th>סה״כ</th><th style="text-align:end">${o.price} ₪</th></tr></tbody></table>

@@ -22,8 +22,8 @@
     const THREE = window.THREE, renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 1, 0.01, 1e7);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a949e, 0.95));
-    const dl = new THREE.DirectionalLight(0xffffff, 0.55); dl.position.set(1, 2, 1.5); scene.add(dl);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xd2cbc4, 0.62));
+    const dl = new THREE.DirectionalLight(0xfffaf4, 0.56); dl.position.set(1, 2, 1.5); scene.add(dl);
     const group = new THREE.Group(); group.rotation.x = -Math.PI / 2; scene.add(group);
     V = { THREE, renderer, scene, cam, group, key: '', rx: -0.55, ry: 0.75, dist: 1, r: 1, ocam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 1e7), tx: 0, tz: 0, oz: 1, nptr: 0, multi: false };
     const c = renderer.domElement; c.style.touchAction = 'none'; c.style.display = 'block'; c.style.width = '100%'; c.style.height = '100%';
@@ -144,9 +144,11 @@
   /* ---------- bodies view: one mesh per body, own colour and texture, tap to pick ---------- */
   const TEXC = {};
   /* surface looks close to what the slicer makes: rough and concrete are Fuzzy Skin (a bumpy surface in the model's own colour),
-     stone is PLA Marble (the colour with dark and light flecks). each returns a colour map (or null) and a bump map */
+     stone is carved into the walls (relief.js). each returns a colour map (or null) and a bump map */
   /* Fuzzy Skin settings per texture, in print millimetres (as in Bambu Studio): th = thickness (how deep), pd = point distance (how far apart) */
   let FZ = { rough: { th: 0.1, pd: 0.2 }, concrete: { th: 0.25, pd: 0.4 } }; const TEXK = [];
+  /* stone is real geometry (relief.js): the page gives the carved triangles of a body, the same ones that go to the print file */
+  let RELIEF = null; const setRelief = (fn) => { RELIEF = fn; };
   function setFz(o) { if (o) ['rough', 'concrete'].forEach((k) => { if (o[k]) FZ[k] = { th: +o[k].th, pd: +o[k].pd }; }); if (B) applyLook(); }
   /* height field of a Fuzzy Skin wall: the nozzle walks each 0.2 mm layer and jumps in or out by up to th at random points about pd apart */
   const FZF = {};
@@ -158,7 +160,8 @@
     const pores = kind === 'concrete' ? Array.from({ length: 60 }, () => [rnd() * n, rnd() * n, 0.6 + rnd() * 1.1]) : [];
     const keys = Object.keys(FZF); if (keys.length > 10) delete FZF[keys[0]]; return (FZF[key] = { H, pores, n }); }
   /* close-up sample of the wall, drawn flat with light from the top left: what the texture looks like up close */
-  function fzSwatch(kind, cv, hex) { if (!FZ[kind] || !cv) return; const F = fzField(kind), H = F.H, n = F.n, g = cv.getContext('2d'), W = cv.width, Hh = cv.height, im = g.createImageData(W, Hh), d = im.data;
+  function fzSwatch(kind, cv, hex, st) { if (kind === 'stone' && cv && window.MASSARelief) { const g = cv.getContext('2d'), W = cv.width, Hh = cv.height, im = g.createImageData(W, Hh), d = im.data, c = parseInt((hex || '#f5f5f2').slice(1), 16), px = 24 / W, f = (x, y) => MASSARelief.stoneField(500 + x * px, 500 - y * px, st.pd) * st.th; for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const dx = (f(x + 1, y) - f(x - 1, y)) / (2 * px), dy = (f(x, y + 1) - f(x, y - 1)) / (2 * px), L = Math.hypot(dx, dy, 1), sh = Math.max(0.42, Math.min(1.08, 0.55 + 0.6 * (dx * 0.5 + dy * 0.6 + 0.62) / L)), i = (y * W + x) * 4; d[i] = (c >> 16 & 255) * sh; d[i + 1] = (c >> 8 & 255) * sh; d[i + 2] = (c & 255) * sh; d[i + 3] = 255; } g.putImageData(im, 0, 0); return; }
+    if (!FZ[kind] || !cv) return; const F = fzField(kind), H = F.H, n = F.n, g = cv.getContext('2d'), W = cv.width, Hh = cv.height, im = g.createImageData(W, Hh), d = im.data;
     const c = parseInt((hex || '#f5f5f2').slice(1), 16), cr = c >> 16 & 255, cg = c >> 8 & 255, cb = c & 255, sx = 307 / W, sy = 115 / Hh, K = 3.2;
     const at = (x, y) => H[((y % n) + n) % n * n + (((x % n) + n) % n)];
     for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const X = Math.floor(x * sx), Y = Math.floor(y * sy), dx = (at(X + 1, Y) - at(X - 1, Y)) * K, dy = (at(X, Y + 1) - at(X, Y - 1)) * K;
@@ -242,7 +245,7 @@
     if (!B || B.key !== key || v.key !== 'B' + key) {
       if (B && B.rectObj) v.scene.remove(B.rectObj); if (B && B.polyObj) v.scene.remove(B.polyObj);
       v.key = 'B' + key; while (v.group.children.length) { const o = v.group.children.pop(); o.geometry && o.geometry.dispose(); o.material && [].concat(o.material).forEach((q) => q.dispose()); }
-      const box = new THREE.Box3(); B = { key, meshes: [], onPick, hover: null };
+      const box = new THREE.Box3(); if (B) B.meshes.forEach((m) => { m.g.dispose(); m.rg && m.rg.dispose(); }); B = { key, meshes: [], onPick, hover: null };
       bodies.forEach((b) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b.tris, 3)); g.computeVertexNormals(); g.computeBoundingBox(); box.union(g.boundingBox); B.meshes.push({ id: b.id, g }); });
       const s0 = box.getSize(new THREE.Vector3()), cell = opts.cell || Math.max(s0.x, s0.y, s0.z) / 10 || 1;
       B.plan = !!opts.plan; let zl = 0, zh = 1;
@@ -252,7 +255,7 @@
       B.meshes.forEach((m) => { m.g.setAttribute('uv', new THREE.BufferAttribute(boxUV(m.g.attributes.position.array, cell), 2)); m.g.setAttribute('wall', new THREE.BufferAttribute(wallAttr(m.g.attributes.position.array), 1));
         if (B.plan) { const a = m.g.attributes.position.array, col = new Float32Array(a.length); for (let i = 0; i < a.length; i += 9) { const z = Math.max(a[i + 2], a[i + 5], a[i + 8]), t = Math.max(0, Math.min(1, (z - zl) / (zh - zl))), band = t < 0.06 ? 0 : t < 0.22 ? 1 : t < 0.45 ? 2 : t < 0.7 ? 3 : 4, C = PLAN[band];
             for (let j = 0; j < 9; j += 3) { col[i + j] = C[0]; col[i + j + 1] = C[1]; col[i + j + 2] = C[2]; } } m.g.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
-        m.mesh = new THREE.Mesh(m.g, B.plan ? new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }) : wallMat(THREE)); m.mesh.userData.id = m.id; v.group.add(m.mesh);
+        m.mesh = new THREE.Mesh(m.g, B.plan ? new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }) : wallMat(THREE)); m.mesh.userData.id = m.id; m.mesh.raycast = function (rc, out) { const g = this.geometry; this.geometry = m.g; THREE.Mesh.prototype.raycast.call(this, rc, out); this.geometry = g; }; v.group.add(m.mesh);
         if (!opts.noEdges) { const eg = new THREE.EdgesGeometry(m.g, 30); m.edges = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x1b2530, transparent: true, opacity: 0.35 })); v.group.add(m.edges); } });
       const rf = opts.fitAll ? null : robustFit(bodies.map((b) => b.tris), THREE), c = rf ? rf.c : box.getCenter(new THREE.Vector3()); if (rf) s0.copy(rf.s); v.group.children.forEach((o) => o.position.set(-c.x, -c.y, -c.z)); v.r = Math.max(s0.x, s0.y, s0.z) || 1; v.dist = v.r * 2.1; v.tgt.set(0, 0, 0); B.c = c; B.zTop = box.max.z - c.z;
       const bc = box.getCenter(new THREE.Vector3()), bs = box.getSize(new THREE.Vector3()); B.ext = rf ? { cx: 0, cz: 0, w: rf.s.x, d: rf.s.y } : { cx: bc.x - c.x, cz: -(bc.y - c.y), w: bs.x, d: bs.y }; B.fitPending = true;
@@ -284,11 +287,13 @@
   /* colours, selection and hover for the bodies view */
   function applyLook() { if (!B) return; const lift = (V.r || 1) * 0.02;
     B.meshes.forEach((m) => { const L = B.look[m.id] || {}, mat = m.mesh.material, on = B.sel.has(m.id), hv = B.hover === m.id;
-      if (B.plan) { mat.color.set('#ffffff'); return; } mat.color.set(L.hex || '#f5f5f2'); const tx = L.tex && L.tex !== 'smooth' ? texCanvas(L.tex) : null, mp = tx ? tx.map : null, bp = tx ? tx.bump : null; if (mat.map !== mp || mat.bumpMap !== bp) { mat.map = mp; mat.bumpMap = bp; mat.bumpScale = tx ? tx.bs * 2.5 : 1; mat.needsUpdate = true; } if (mat.userData.WK) mat.userData.WK.value = tx && tx.walls ? 1 : 0;
+      if (B.plan) { mat.color.set('#ffffff'); return; } mat.color.set(L.hex || '#f5f5f2'); const rt = L.tex === 'stone' && RELIEF ? RELIEF(m.id) : null; if (rt && m.rk !== rt) { m.rg && m.rg.dispose(); m.rg = new window.THREE.BufferGeometry(); m.rg.setAttribute('position', new window.THREE.BufferAttribute(rt, 3)); m.rg.setAttribute('uv', new window.THREE.BufferAttribute(new Float32Array(rt.length / 3 * 2), 2)); m.rg.setAttribute('wall', new window.THREE.BufferAttribute(new Float32Array(rt.length / 3), 1)); m.rk = rt; }
+      if (!rt && m.rg) { m.rg.dispose(); m.rg = null; m.rk = null; } m.mesh.geometry = rt ? m.rg : m.g;
+      const tx = L.tex && L.tex !== 'smooth' && L.tex !== 'stone' ? texCanvas(L.tex) : null, mp = tx ? tx.map : null, bp = tx ? tx.bump : null; if (mat.map !== mp || mat.bumpMap !== bp) { mat.map = mp; mat.bumpMap = bp; mat.bumpScale = tx ? tx.bs * 2.5 : 1; mat.needsUpdate = true; } if (mat.userData.WK) mat.userData.WK.value = tx && tx.walls ? 1 : 0;
       if (B.outline) { const allSel = B.sel.size >= B.meshes.length, blue = hv || (on && !allSel); mat.emissive.set(hv ? 0x0d2a52 : 0x000000); if (m.edges) { m.edges.material.color.set(blue ? 0x1E62C0 : 0x1b2530); m.edges.material.opacity = hv ? 0.9 : blue ? 0.7 : allSel ? 0.3 : B.sel.size ? 0.14 : 0.3; } }
       else { mat.emissive.set(hv ? 0x1d4f91 : on ? (B.strong ? 0x7a3000 : 0x2e1200) : 0x000000);
       if (m.edges) { m.edges.material.color.set(hv ? 0x1E62C0 : on ? 0xD35400 : 0x1b2530); m.edges.material.opacity = hv || on ? 1 : 0.35; } }
-      m.mesh.visible = !L.hide; if (m.edges) m.edges.visible = !L.hide;
+      m.mesh.visible = !L.hide; if (m.edges) m.edges.visible = !L.hide && (!rt || hv);
       const z = (B.base[m.id] || 0) + (hv ? lift : 0); m.mesh.position.z = z; if (m.edges) m.edges.position.z = z; });
     draw(); }
   function hoverBody(id, px, py) { if (!B) return; B.hover = id === undefined ? null : id; applyLook();
@@ -297,5 +302,5 @@
     if (px === undefined) { B.tag.style.left = '50%'; B.tag.style.top = '8px'; B.tag.style.transform = 'translateX(-50%)'; }
     else { B.tag.style.transform = 'translate(-50%,-130%)'; B.tag.style.left = px + 'px'; B.tag.style.top = py + 'px'; } }
   window.addEventListener('resize', draw);
-  window.M3 = { load, mount, mountBodies, hoverBody, fitTop, zoomBy, setFz, fzSwatch };
+  window.M3 = { load, mount, mountBodies, hoverBody, fitTop, zoomBy, setFz, fzSwatch, setRelief };
 })();

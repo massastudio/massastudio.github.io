@@ -1,0 +1,74 @@
+/* MASSA relief: carves a rubble-stone pattern into the walls of a body, as real geometry.
+   Input: triangles in model units + k (print millimetres per model unit). Output: triangles in model units.
+   Rules: only (near) vertical faces, stones stick out and joints stay at the original wall, so walls never get thinner;
+   shared edges are split the same way on both sides, so a closed body stays closed. Works in the browser and in node. */
+(function (root) {
+  'use strict';
+  const hash = (a, b, c) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+  const sm = (t) => t * t * (3 - 2 * t);
+  function vnoise(x, y, s) { const X = Math.floor(x), Y = Math.floor(y), a = sm(x - X), b = sm(y - Y); const p = hash(X, Y, s), q = hash(X + 1, Y, s), r = hash(X, Y + 1, s), t = hash(X + 1, Y + 1, s); return (p + (q - p) * a) + ((r + (t - r) * a) - (p + (q - p) * a)) * b; }
+
+  /* height 0..1 of the stone wall at (u,v) in print mm. H = typical stone height in mm */
+  function stoneField(u, v, H) {
+    const w = 0.2 * H; const U = u + (vnoise(u / H * 0.9, v / H * 0.9, 1) - 0.5) * 2 * w + (vnoise(u / H * 3, v / H * 3, 2) - 0.5) * 0.35 * w, W = v + (vnoise(u / H * 0.7 + 40, v / H * 0.9, 3) - 0.5) * 2 * w + (vnoise(u / H * 3, v / H * 3 + 9, 4) - 0.5) * 0.35 * w;
+    const RH = 2.2 * H, row = Math.floor(W / RH), CW = 3.6 * H; let sh = hash(row, 7, 5) * CW, c = Math.floor((U + sh) / CW);
+    const jit = (i) => (i + (hash(i, row, 6) - 0.5) * 0.45) * CW - sh; if (U < jit(c)) c--; else if (U >= jit(c + 1)) c++;
+    let x0 = jit(c), x1 = jit(c + 1), y0 = row * RH, y1 = y0 + RH, id = 1;
+    for (let i = 0; i < 4; i++) { const a = x1 - x0, b = y1 - y0, r = hash(c * 31 + id, row, 8 + i), f = 0.36 + 0.28 * hash(c * 17 + id, row, 20 + i); let dir = 0;
+      if (a > 2.7 * H) dir = 1; else if (b > 1.5 * H && (r < 0.8 || a < 1.3 * H)) dir = 2; else if (a > 1.7 * H && r < 0.45) dir = 1; if (!dir) break;
+      if (dir === 1) { const s = x0 + a * f; if (U < s) { x1 = s; id = id * 2; } else { x0 = s; id = id * 2 + 1; } } else { const s = y0 + b * f; if (W < s) { y1 = s; id = id * 2; } else { y0 = s; id = id * 2 + 1; } } }
+    const jw = Math.min(0.9, Math.max(0.36, 0.17 * H)), hx = (x1 - x0) / 2, hy = (y1 - y0) / 2, rad = Math.min(hx, hy) * 0.55, qx = Math.abs(U - (x0 + x1) / 2) - hx + rad, qy = Math.abs(W - (y0 + y1) / 2) - hy + rad;
+    const d = -(Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rad) - jw / 2; if (d <= 0) return 0;
+    const t = Math.min(1, d / (0.2 * H)), e = 1 - (1 - t) * (1 - t), top = 0.72 + 0.28 * hash(c * 13 + id, row, 30);
+    return Math.max(0, Math.min(1, e * (top + (vnoise(u / H * 2.6, v / H * 2.6, 9) - 0.5) * 0.3))); }
+
+  const wallArea = (tris, k) => { let A = 0; for (let i = 0; i < tris.length; i += 9) { const ux = tris[i + 3] - tris[i], uy = tris[i + 4] - tris[i + 1], uz = tris[i + 5] - tris[i + 2], vx = tris[i + 6] - tris[i], vy = tris[i + 7] - tris[i + 1], vz = tris[i + 8] - tris[i + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, L = Math.hypot(nx, ny, nz); if (L && Math.abs(nz) / L < 0.3) A += L / 2; } return A * k * k; };
+  /* edge length to use so that all stone walls together stay under about maxTris triangles */
+  const edgeFor = (area, maxTris) => Math.max(0.3, Math.sqrt(area * 10 / (maxTris || 600000)));
+
+  function stone(tris, k, o) {
+    let vol = 0; for (let i = 0; i < tris.length; i += 9) { const a = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((j) => tris[i + j] - tris[j % 3]); vol += a[0] * (a[4] * a[8] - a[5] * a[7]) - a[1] * (a[3] * a[8] - a[5] * a[6]) + a[2] * (a[3] * a[7] - a[4] * a[6]); }
+    /* a body whose faces point inwards still gets stones that stick out */
+    const H = o.size || 2, D = (o.depth || 0.4) * (vol < 0 ? -1 : 1), L = o.edge || 0.3, nT = tris.length / 9; if (!nT) return tris;
+    const ox = tris[0], oy = tris[1], oz = tris[2]; let X = [], Y = [], Z = []; const vm = new Map(), Q = 500; let T = [];
+    for (let i = 0; i < nT; i++) { const t = [0, 0, 0]; for (let j = 0; j < 3; j++) { const p = i * 9 + j * 3, x = (tris[p] - ox) * k, y = (tris[p + 1] - oy) * k, z = (tris[p + 2] - oz) * k, key = Math.round(x * Q) + ',' + Math.round(y * Q) + ',' + Math.round(z * Q); let id = vm.get(key); if (id === undefined) { id = X.length; vm.set(key, id); X.push(x); Y.push(y); Z.push(z); } t[j] = id; }
+      if (t[0] !== t[1] && t[1] !== t[2] && t[0] !== t[2]) T.push(t[0], t[1], t[2]); }
+    vm.clear(); const n0 = T.length / 3, NX = new Float64Array(n0), NY = new Float64Array(n0), NZ = new Float64Array(n0), wall = new Uint8Array(n0), BIG = 67108864;
+    for (let i = 0; i < n0; i++) { const a = T[i * 3], b = T[i * 3 + 1], c = T[i * 3 + 2], ux = X[b] - X[a], uy = Y[b] - Y[a], uz = Z[b] - Z[a], vx = X[c] - X[a], vy = Y[c] - Y[a], vz = Z[c] - Z[a]; const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz); if (l > 1e-9) { NX[i] = nx / l; NY[i] = ny / l; NZ[i] = nz / l; if (Math.abs(NZ[i]) < 0.3) wall[i] = 1; } }
+    const ek = (a, b) => a < b ? a * BIG + b : b * BIG + a, E = new Map();
+    for (let i = 0; i < n0; i++) for (let j = 0; j < 3; j++) { const e = ek(T[i * 3 + j], T[i * 3 + (j + 1) % 3]); const q = E.get(e); if (q) q.push(i); else E.set(e, [i]); }
+    /* facets: connected coplanar wall triangles */
+    const F = new Int32Array(n0).fill(-1), fac = [], nb = (i, j) => { const q = E.get(ek(T[i * 3 + j], T[i * 3 + (j + 1) % 3])); return q && q.length === 2 ? (q[0] === i ? q[1] : q[0]) : -1; };
+    for (let s = 0; s < n0; s++) { if (F[s] >= 0) continue; const id = fac.length, f = { nx: NX[s], ny: NY[s], nz: NZ[s], wall: !!wall[s], tr: [s], u0: null, on: false }; F[s] = id; fac.push(f); if (!NX[s] && !NY[s] && !NZ[s]) continue;
+      for (let q = 0; q < f.tr.length; q++) for (let j = 0; j < 3; j++) { const m = nb(f.tr[q], j); if (m >= 0 && F[m] < 0 && NX[m] * f.nx + NY[m] * f.ny + NZ[m] * f.nz > 0.9995) { F[m] = id; f.tr.push(m); } } }
+    fac.forEach((f) => { const l = Math.hypot(f.nx, f.ny) || 1; f.tx = -f.ny / l; f.ty = f.nx / l; f.vs = 1 / l; });
+    /* unroll the walls around the building, so stones continue around the corners; group facets that turn gently (curved walls) */
+    const order = fac.map((f, i) => i).filter((i) => fac[i].wall).sort((a, b) => fac[b].tr.length - fac[a].tr.length); let gid = 0;
+    order.forEach((s) => { if (fac[s].u0 !== null) return; fac[s].u0 = 0; fac[s].g = gid++; const st = [s];
+      while (st.length) { const i = st.pop(), f = fac[i]; for (const t of f.tr) for (let j = 0; j < 3; j++) { const m = nb(t, j); if (m < 0) continue; const g = fac[F[m]]; if (F[m] === i || !g.wall || g.u0 !== null) continue; const a = T[t * 3 + j], b = T[t * 3 + (j + 1) % 3]; if (Math.abs(Z[a] - Z[b]) < 0.3 * Math.hypot(X[a] - X[b], Y[a] - Y[b])) continue;
+        const px = (X[a] + X[b]) / 2, py = (Y[a] + Y[b]) / 2; g.u0 = f.u0 + px * f.tx + py * f.ty - (px * g.tx + py * g.ty); g.g = f.nx * g.nx + f.ny * g.ny > 0.85 ? f.g : gid++; st.push(F[m]); } } });
+    const ext = {}; fac.forEach((f) => { if (!f.wall || f.u0 === null) return; const e = ext[f.g] || (ext[f.g] = [1e30, -1e30, 1e30, -1e30]); for (const t of f.tr) for (let j = 0; j < 3; j++) { const v = T[t * 3 + j], u = f.u0 + X[v] * f.tx + Y[v] * f.ty; e[0] = Math.min(e[0], u); e[1] = Math.max(e[1], u); e[2] = Math.min(e[2], Z[v]); e[3] = Math.max(e[3], Z[v]); } });
+    let any = false; fac.forEach((f) => { if (!f.wall || f.u0 === null) return; const e = ext[f.g]; if (e[1] - e[0] >= 1.1 * H && e[3] - e[2] >= 0.9 * H) { f.on = true; any = true; } }); if (!any) return tris;
+    /* edges that are open (or shared by 3+) stay where they were */
+    const pin = new Set(); let P = new Set(); E.forEach((q, e) => { if (q.length !== 2) { P.add(e); pin.add(Math.floor(e / BIG)); pin.add(e % BIG); } }); E.clear();
+    let FT = Array.from(F), T2, F2; const L2 = L * L, len2 = (a, b) => { const x = X[a] - X[b], y = Y[a] - Y[b], z = Z[a] - Z[b]; return x * x + y * y + z * z; };
+    for (let pass = 0; pass < 14; pass++) { const M = new Map(); for (let i = 0; i < FT.length; i++) { if (!fac[FT[i]].on) continue; for (let j = 0; j < 3; j++) { const a = T[i * 3 + j], b = T[i * 3 + (j + 1) % 3]; if (len2(a, b) <= L2) continue; const e = ek(a, b); if (M.has(e)) continue; const id = X.length; X.push((X[a] + X[b]) / 2); Y.push((Y[a] + Y[b]) / 2); Z.push((Z[a] + Z[b]) / 2); M.set(e, id); if (P.has(e)) { pin.add(id); P.add(ek(a, id)); P.add(ek(b, id)); } } }
+      if (!M.size) break; T2 = []; F2 = []; const add = (a, b, c, f) => { T2.push(a, b, c); F2.push(f); };
+      for (let i = 0; i < FT.length; i++) { let a = T[i * 3], b = T[i * 3 + 1], c = T[i * 3 + 2]; const f = FT[i]; let ab = M.get(ek(a, b)), bc = M.get(ek(b, c)), ca = M.get(ek(c, a)); const n = (ab !== undefined) + (bc !== undefined) + (ca !== undefined);
+        if (!n) { add(a, b, c, f); continue; } if (n === 3) { add(a, ab, ca, f); add(ab, b, bc, f); add(ca, bc, c, f); add(ab, bc, ca, f); continue; }
+        if (n === 1) { while (ab === undefined) { [a, b, c] = [b, c, a];[ab, bc, ca] = [bc, ca, ab]; } add(a, ab, c, f); add(ab, b, c, f); continue; }
+        while (ca !== undefined) { [a, b, c] = [b, c, a];[ab, bc, ca] = [bc, ca, ab]; } add(ab, b, bc, f); if (len2(a, bc) < len2(ab, c)) { add(a, ab, bc, f); add(a, bc, c, f); } else { add(a, ab, c, f); add(ab, bc, c, f); } }
+      T = T2; FT = F2; }
+    /* move the vertices */
+    const nv = X.length, first = new Int32Array(nv).fill(-1), more = new Map();
+    for (let i = 0; i < FT.length; i++) { const f = FT[i]; for (let j = 0; j < 3; j++) { const v = T[i * 3 + j]; if (first[v] < 0) first[v] = f; else if (first[v] !== f) { const q = more.get(v); if (!q) more.set(v, [first[v], f]); else if (!q.includes(f)) q.push(f); } } }
+    const out = new Float32Array(T.length * 3), DX = new Float32Array(nv), DY = new Float32Array(nv), DZ = new Float32Array(nv);
+    for (let v = 0; v < nv; v++) { if (first[v] < 0 || pin.has(v)) continue; const fs = more.get(v) || [first[v]]; if (!fs.some((f) => fac[f].on)) continue;
+      const cs = fs.map((i) => { const f = fac[i]; return [f.nx, f.ny, f.nz, f.on ? D * stoneField(f.u0 + X[v] * f.tx + Y[v] * f.ty + 500, (Z[v] + oz * k) * f.vs + 500, H) : 0]; }); let x = 0, y = 0, z = 0;
+      for (let it = 0; it < (cs.length > 1 ? 24 : 1); it++) for (const c of cs) { const r = c[3] - (x * c[0] + y * c[1] + z * c[2]); x += r * c[0]; y += r * c[1]; z += r * c[2]; }
+      const m = Math.hypot(x, y, z), mm = 1.6 * Math.abs(D); if (m > mm) { x *= mm / m; y *= mm / m; z *= mm / m; } DX[v] = x; DY[v] = y; DZ[v] = z; }
+    for (let i = 0; i < T.length; i++) { const v = T[i]; out[i * 3] = (X[v] + DX[v]) / k + ox; out[i * 3 + 1] = (Y[v] + DY[v]) / k + oy; out[i * 3 + 2] = (Z[v] + DZ[v]) / k + oz; }
+    return out; }
+
+  const R = { stone, stoneField, wallArea, edgeFor }; if (typeof module !== 'undefined' && module.exports) module.exports = R; else root.MASSARelief = R;
+})(typeof window !== 'undefined' ? window : this);
