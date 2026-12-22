@@ -149,7 +149,10 @@ H.set('render',function(){
  if(!L.user){if(S.scr!=='login'){S.hist=[];S.scr='login'}}
  else if(needProfile()&&S.scr!=='profile'){S.hist=[];S.scr='profile'}
  else if(S.scr==='login'){S.hist=[];S.scr=S.a&&S.a.file?'a_upload':'home'}
+ /* a re-render (a toast fading, a save) must not throw away what is being typed */
+ const ae=document.activeElement,keep=ae&&ae.id&&ae.matches&&ae.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea')?{id:ae.id,v:ae.value,s:ae.selectionStart,e:ae.selectionEnd}:null;
  _render();
+ if(keep){const f=document.getElementById(keep.id);if(f&&f!==ae){f.value=keep.v;f.focus();try{f.setSelectionRange(keep.s,keep.e)}catch(_){}}}
  if(S.scr==='track')clearInterval(S.timer);
  if(S.scr==='home'&&L.user&&!needProfile()&&!S.orders.some(o=>o.state!=='past'))startHint();
  const f=document.getElementById(S.scr==='login'?(L.login.step==='code'?'lgc':L.login.mode==='signin'?'lge':'lgn'):'');if(f&&!L.login.busy&&!L.focused){L.focused=true;f.focus()}});
