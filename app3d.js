@@ -57,7 +57,7 @@
       if (!st) return;
       if (st.mode === 'pan') { if (V.top) grabTop(st.h, e.clientX, e.clientY); else panBy(e.clientX - prev[0], e.clientY - prev[1]); drawSoon(); return; }
       if (st.mode === 'zoom') { V.dist = Math.max(V.r * 0.002, Math.min(V.r * 12, st.d * Math.exp((e.clientY - st.y) * 0.01))); drawSoon(); return; }
-      V.ry = st.ry + (e.clientX - st.x) * 0.01; V.rx = Math.max(-1.55, Math.min(0.35, st.rx + (e.clientY - st.y) * 0.01)); drawSoon(); });
+      V.ry = st.ry - (e.clientX - st.x) * 0.01; V.rx = Math.max(-1.55, Math.min(0.35, st.rx - (e.clientY - st.y) * 0.01)); drawSoon(); });
     const up = (e) => { pts.delete(e.pointerId); V.nptr = pts.size; if (pts.size < 2) pinch = null; if (!pts.size) st = null; };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
     c.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.deltaY > 0 ? 1.15 : 1 / 1.15, e.clientX, e.clientY); }, { passive: false });
@@ -113,10 +113,17 @@
         if (ov.seg && ov.seg.length) { const a = new Float32Array(ov.seg.length); for (let i = 0; i < a.length; i++) a[i] = ov.seg[i] * k; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); v.group.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xF26B38, linewidth: 2 }))); }
         if (ov.pts && ov.pts.length) { const a = new Float32Array(ov.pts.length * 3); ov.pts.forEach((p, i) => { a[i * 3] = p[0] * k; a[i * 3 + 1] = p[1] * k; a[i * 3 + 2] = p[2] * k; }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); v.group.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xF26B38, size: 5, sizeAttenuation: false }))); } }
       let bedR = 0; if (ov && ov.f && ov.bed) { const k = 1 / ov.f, w = ov.bed.w * k, cx = ov.bed.cx * k, cy = ov.bed.cy * k, z = ov.bed.z * k, t = w * 0.015;
-        const pg = new THREE.BoxGeometry(w, w, t); pg.translate(cx, cy, z - t / 2 - w * 0.002); v.group.add(new THREE.Mesh(pg, new THREE.MeshLambertMaterial({ color: 0x3a3f45 })));
-        const h = w / 2, L = [cx - h, cy - h, cx + h, cy - h, cx + h, cy - h, cx + h, cy + h, cx + h, cy + h, cx - h, cy + h, cx - h, cy + h, cx - h, cy - h].flatMap((q, i) => i % 2 ? [q, z - w * 0.001] : [q]);
-        const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(L, 3)); v.group.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x9aa3ad })));
-        for (let i = 1; i < 8; i++) { const q = cx - h + w * i / 8, q2 = cy - h + w * i / 8, G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute([q, cy - h, z - w * 0.001, q, cy + h, z - w * 0.001, cx - h, q2, z - w * 0.001, cx + h, q2, z - w * 0.001], 3)); v.group.add(new THREE.LineSegments(G, new THREE.LineBasicMaterial({ color: 0x4d545c }))); }
+        /* the real X2D build plate: textured PEI, gold, with the lift tab at the back and chamfered front corners (no grid, like the real thing) */
+        const h = w / 2, ch = w * 0.05, tb = w * 0.12, th = w * 0.045, rr = w * 0.02, S2 = new THREE.Shape();
+        S2.moveTo(-h + ch, -h); S2.lineTo(h - ch, -h); S2.lineTo(h, -h + ch); S2.lineTo(h, h - rr); S2.quadraticCurveTo(h, h, h - rr, h);
+        S2.lineTo(tb + th * 0.6, h); S2.lineTo(tb, h + th); S2.lineTo(-tb, h + th); S2.lineTo(-tb - th * 0.6, h); S2.lineTo(-h + rr, h); S2.quadraticCurveTo(-h, h, -h, h - rr); S2.lineTo(-h, -h + ch); S2.closePath();
+        const slot = new THREE.Path(); slot.absarc(-tb * 0.35, h + th * 0.5, th * 0.18, Math.PI / 2, Math.PI * 1.5, false); slot.lineTo(tb * 0.35, h + th * 0.32); slot.absarc(tb * 0.35, h + th * 0.5, th * 0.18, -Math.PI / 2, Math.PI / 2, false); slot.closePath(); S2.holes.push(slot);
+        const eg = new THREE.ExtrudeGeometry(S2, { depth: t, bevelEnabled: false, curveSegments: 6 }); eg.translate(cx, cy, z - t - w * 0.002);
+        if (!V.peiTex) { const cv2 = document.createElement('canvas'); cv2.width = cv2.height = 256; const g2 = cv2.getContext('2d'), id = g2.createImageData(256, 256);
+          for (let i = 0; i < 256 * 256; i++) { const n = (Math.random() + Math.random() + Math.random()) / 3, v = 150 + n * 105 | 0; id.data[i * 4] = v; id.data[i * 4 + 1] = v; id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; }
+          g2.putImageData(id, 0, 0); V.peiTex = new THREE.CanvasTexture(cv2); V.peiTex.wrapS = V.peiTex.wrapT = THREE.RepeatWrapping; }
+        const tex = V.peiTex.clone(); tex.needsUpdate = true; tex.repeat.set(10 / w, 10 / w);
+        v.group.add(new THREE.Mesh(eg, [new THREE.MeshLambertMaterial({ color: 0xC9B27A, map: tex }), new THREE.MeshLambertMaterial({ color: 0x8C7646 })]));
         bedR = w * 0.75; }
       if (box.isEmpty()) box.set(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1));
       const rf = robustFit(sel.map((i) => model.layers[i] && model.layers[i].tris).filter(Boolean), THREE), c = rf ? rf.c : box.getCenter(new THREE.Vector3()), s = rf ? rf.s : box.getSize(new THREE.Vector3()); v.group.position.set(0, 0, 0); v.group.children.forEach((o) => o.position.set(-c.x, -c.y, -c.z));
