@@ -179,7 +179,7 @@ function specOf(){const a=S.a,e=aEst(),B=aBodies(),T=aTotals();
  const rr=reviewRows().map(r=>[r[0],String(r[1]).replace(/<[^>]*>/g,'')]);
  return {kind:a.kind,file:a.file,scale:a.scale,mat:'PLA',finish:'מאט',summary:rr,bodies,bodies_total:B.length,
   colors:usedCols(),textures:Object.keys(usedTex()),fuzzy:Object.fromEntries(Object.keys(usedTex()).filter(k=>k==='rough'||k==='concrete').map(k=>[k,Object.assign({rough:{th:0.1,pd:0.2,mode:'contour'},concrete:{th:0.25,pd:0.4,mode:'contour'}}[k],(a.fz||{})[k]||{})])),relief:usedTex().stone&&H.fzOf?{stone:{th:H.fzOf('stone').th,pd:H.fzOf('stone').pd}}:null,day:a.day,split:!!a.split,recv:a.recv||'pickup',ship_zone:a.recv==='ship'?(a.shipZone==='other'?'other':'haifa'):null,
-  fix:a.fix||null,fix_manual:!!a.fixManual,layers:a.model&&a.sel?a.sel.map(i=>a.model.layers[i]&&a.model.layers[i].name):null,
+  fix:a.fix||null,fix_pieces:a.fixed?a.fixed.pieces:null,fix_manual:!!a.fixManual,layers:a.model&&a.sel?a.sel.map(i=>a.model.layers[i]&&a.model.layers[i].name):null,
   crop:a.cshape?{shape:a.cshape}:a.crect?{rect:a.crect}:null,deleted:(a.delStack||[]).length,
   plot:a.plotMode==='extract'?{keep_existing:a.keepExisting!==false,alts:(a.alts||[]).length,summary:(rr.find(r=>r[0]==='מגרש')||[])[1]||''}:null,
   est:{grams:Math.round(T.g),hours:T.h,parts:e?cutPlan(a,a.scale).parts+aExtra().parts:aParts().length}}}

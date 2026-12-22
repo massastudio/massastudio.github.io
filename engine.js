@@ -215,7 +215,7 @@
   }
 
   /* thin walls: cast rays inward from sampled triangles and measure the distance to the opposite surface */
-  function thickness(t, bb, maxSamples) {
+  function thickness(t, bb, maxSamples, every, lim) {
     const nT = t.length / 9; if (!nT) return [];
     const res = Math.max(4, Math.min(64, Math.round(Math.cbrt(nT / 2)))), sz = bb.size.map((s) => s || 1e-6), cs = sz.map((s) => s / res);
     const grid = new Map(), key = (x, y, z) => (x * res + y) * res + z, cl = (v, k) => Math.max(0, Math.min(res - 1, Math.floor((v - bb.mn[k]) / cs[k])));
@@ -235,18 +235,29 @@
         if (m === 0) { cx += st[0]; tM[0] += tD[0]; } else if (m === 1) { cy += st[1]; tM[1] += tD[1]; } else { cz += st[2]; tM[2] += tD[2]; }
         if (cx < 0 || cy < 0 || cz < 0 || cx >= res || cy >= res || cz >= res) break; }
       return [best, bf]; };
+    /* bodies that touch or overlap print as one: walk the whole ray, counting how many bodies we are inside of */
+    const eps = Math.max(1e-4, Math.hypot(...bb.size) * 2e-7), LIM = lim || Infinity;
+    const walk = (o, d) => { let cx = cl(o[0], 0), cy = cl(o[1], 1), cz = cl(o[2], 2); const st = d.map((v) => (v > 0 ? 1 : v < 0 ? -1 : 0)), nx = (c, k) => bb.mn[k] + (c + (st[k] > 0 ? 1 : 0)) * cs[k];
+      let tM = [0, 1, 2].map((k) => (st[k] ? (nx([cx, cy, cz][k], k) - o[k]) / d[k] : Infinity)), tD = [0, 1, 2].map((k) => (st[k] ? cs[k] / Math.abs(d[k]) : Infinity)); const seen = new Set(), H = []; let sum = 0;
+      for (let s = 0; s < res * 3 + 3; s++) { const g = grid.get(key(cx, cy, cz)); if (g) for (const f of g) { if (seen.has(f)) continue; seen.add(f); const r = rayTri(o, d, t, f * 9); if (r > 0 && isFinite(r)) { const h = normalOf(t, f * 9), c = h[0] * d[0] + h[1] * d[1] + h[2] * d[2]; if (Math.abs(c) < 1e-6) continue; const e = c > 0 ? 1 : -1; H.push([r, e]); sum += e; } }
+        const m = tM[0] < tM[1] ? (tM[0] < tM[2] ? 0 : 2) : (tM[1] < tM[2] ? 1 : 2); if (m === 0) { cx += st[0]; tM[0] += tD[0]; } else if (m === 1) { cy += st[1]; tM[1] += tD[1]; } else { cz += st[2]; tM[2] += tD[2]; } if (cx < 0 || cy < 0 || cz < 0 || cx >= res || cy >= res || cz >= res) break; }
+      return { H, sum }; };
+    /* real thickness of the printed solid at a surface point; -1 = the point is hidden inside another body */
+    const solidAt = (o, n, d0) => { const out = walk([0, 1, 2].map((k) => o[k] + n[k] * eps), n); if (out.sum > 0) return -1; const inn = walk([0, 1, 2].map((k) => o[k] - n[k] * eps), n.map((v) => -v)); let dep = inn.sum; if (dep < 1) return d0;
+      inn.H.sort((a, b) => a[0] - b[0]); for (let i = 0; i < inn.H.length; i++) { let j = i, e = 0; while (j < inn.H.length && inn.H[j][0] - inn.H[i][0] <= eps * 2) e += inn.H[j++][1]; dep -= e; i = j - 1; if (dep <= 0) return inn.H[i][0] + eps; } return d0; };
     // sample triangles weighted by area
     const areas = new Float64Array(nT); let tot = 0; for (let f = 0; f < nT; f++) { tot += normalOf(t, f * 9)[3]; areas[f] = tot; }
     const out = [], n = Math.min(maxSamples || 2500, Math.max(600, nT * 2)); let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let s = 0; s < n; s++) {
-      const r = rnd() * tot; let lo = 0, hi = nT - 1; while (lo < hi) { const md = (lo + hi) >> 1; if (areas[md] < r) lo = md + 1; else hi = md; }
+    const ev = every ? nT * 3 : 0; /* every: also three points on each triangle, so no small face is missed */
+    for (let s = -ev; s < n; s++) {
+      const r = rnd() * tot; let lo = 0, hi = nT - 1; if (s >= 0) while (lo < hi) { const md = (lo + hi) >> 1; if (areas[md] < r) lo = md + 1; else hi = md; } else lo = Math.floor((s + ev) / 3);
       const f = lo, i = f * 9, nn = normalOf(t, i); if (!nn[3]) continue;
       let u = rnd(), w = rnd(); if (u + w > 1) { u = 1 - u; w = 1 - w; }
       const o = [0, 1, 2].map((k) => t[i + k] + u * (t[i + 3 + k] - t[i + k]) + w * (t[i + 6 + k] - t[i + k]));
       const d = [-nn[0], -nn[1], -nn[2]]; const [dist, hf] = hit(o, d, f);
       if (hf < 0 || !isFinite(dist)) continue;
       const hn = normalOf(t, hf * 9); if (hn[0] * d[0] + hn[1] * d[1] + hn[2] * d[2] < 0.3) continue; // must exit through the far side
-      out.push({ d: dist, p: o }); }
+      let real = dist; if (dist < LIM) { real = solidAt(o, nn, dist); if (real < 0) continue; } out.push({ d: real, p: o, f }); }
     return out;
   }
   function rayTri(o, d, t, i) {
@@ -421,6 +432,33 @@
       const nl = Object.assign({}, l, { tris: out, count: out.length / 9 }); nl.vol = Math.abs(volume(out)); return nl; }); return Object.assign({}, model, { layers, _pc: null }); }
 
   /* ---------- public ---------- */
+  /* thicken what is too thin to print at 1:scale. both sides of a thin wall move outwards by half of what is missing, until it is `target` mm in print.
+     the triangles stay the same, only corners move, so a closed model stays closed. returns the new model, and the pieces that changed */
+  function thicken(model, sel, scale, target) {
+    const f = UNIT_MM[model.units] || 1, need = (target || MIN_WALL * 1.04) * scale, orig = model; let cur = model; const touched = new Map();
+    for (let round = 0; round < 4; round++) {
+      const idx = sel.filter((i) => cur.layers[i] && cur.layers[i].tris.length), t = concat(idx.map((i) => cur.layers[i])); if (!t.length) break; if (f !== 1) for (let i = 0; i < t.length; i++) t[i] *= f;
+      const start = [], lOf = new Int32Array(t.length / 9); let acc = 0; idx.forEach((li, j) => { start.push(acc); const n = cur.layers[li].tris.length / 9; lOf.fill(j, acc, acc + n); acc += n; });
+      const bb = bbox(t), diag = Math.hypot(...bb.size) || 1, solid = topology(t, diag).solid, map = []; for (let i = 0; i < solid.length; i++) if (solid[i]) map.push(i); if (!map.length) break;
+      const ts = new Float32Array(map.length * 9); map.forEach((g, k) => ts.set(t.subarray(g * 9, g * 9 + 9), k * 9));
+      const smp = thickness(ts, bbox(ts), 20000, true, need); if (!smp.some((x) => x.d < need * 0.97)) break;
+      /* weld the corners (per layer) and collect flat faces */
+      const nT = map.length, tol = Math.max(diag * 1e-6, 1e-9), ids = new Int32Array(nT * 3), vm = new Map(); let nv = 0;
+      for (let i = 0; i < nT * 3; i++) { const k = lOf[map[(i / 3) | 0]] + ',' + Math.round(ts[i * 3] / tol) + ',' + Math.round(ts[i * 3 + 1] / tol) + ',' + Math.round(ts[i * 3 + 2] / tol); let v = vm.get(k); if (v === undefined) { v = nv++; vm.set(k, v); } ids[i] = v; } vm.clear();
+      const N = new Float64Array(nT * 3), ok = new Uint8Array(nT), ed = new Map(), ek = (a, b) => (a < b ? a * 4294967296 + b : b * 4294967296 + a);
+      for (let i = 0; i < nT; i++) { const n = normalOf(ts, i * 9); if (n[3]) { ok[i] = 1; N[i * 3] = n[0]; N[i * 3 + 1] = n[1]; N[i * 3 + 2] = n[2]; } for (let j = 0; j < 3; j++) { const e = ek(ids[i * 3 + j], ids[i * 3 + (j + 1) % 3]), q = ed.get(e); if (q) q.push(i); else ed.set(e, [i]); } }
+      const F = new Int32Array(nT).fill(-1), fac = [];
+      for (let s0 = 0; s0 < nT; s0++) { if (F[s0] >= 0 || !ok[s0]) continue; const id = fac.length, n = [N[s0 * 3], N[s0 * 3 + 1], N[s0 * 3 + 2]], st = [s0]; F[s0] = id; fac.push({ n, c: 0, thin: 0, d: Infinity, o: 0 });
+        while (st.length) { const i = st.pop(); for (let j = 0; j < 3; j++) { const q = ed.get(ek(ids[i * 3 + j], ids[i * 3 + (j + 1) % 3])); if (!q || q.length !== 2) continue; const m = q[0] === i ? q[1] : q[0]; if (F[m] < 0 && ok[m] && N[m * 3] * n[0] + N[m * 3 + 1] * n[1] + N[m * 3 + 2] * n[2] > 0.9998) { F[m] = id; st.push(m); } } } } ed.clear();
+      smp.forEach((x) => { const g = fac[F[x.f]]; if (!g) return; g.c++; if (x.d < need * 0.97) { g.thin++; if (x.d < g.d) g.d = x.d; } });
+      let any = 0, big = 0; fac.forEach((g) => { if (g.thin && g.thin / g.c >= 0.1) { g.o = (need - g.d) / 2; any++; if (g.o > big) big = g.o; } }); if (!any) break;
+      const at = new Map(); for (let i = 0; i < nT * 3; i++) { const g = F[(i / 3) | 0]; if (g < 0) continue; const q = at.get(ids[i]); if (!q) at.set(ids[i], [g]); else if (!q.includes(g)) q.push(g); }
+      const mv = new Map(); at.forEach((q, v) => { if (!q.some((g) => fac[g].o)) return; let x = 0, y = 0, z = 0; for (let it = 0; it < (q.length > 1 ? 30 : 1); it++) for (const g of q) { const c = fac[g], r = c.o - (x * c.n[0] + y * c.n[1] + z * c.n[2]); x += r * c.n[0]; y += r * c.n[1]; z += r * c.n[2]; } const m = Math.hypot(x, y, z), mm = big * 1.8; if (m > mm) { x *= mm / m; y *= mm / m; z *= mm / m; } mv.set(v, [x / f, y / f, z / f]); });
+      const nl = {}; for (let i = 0; i < nT; i++) { let hitT = false; const g = map[i], j = lOf[g], li = idx[j], k = (g - start[j]) * 9; for (let c = 0; c < 3; c++) { const d = mv.get(ids[i * 3 + c]); if (!d) continue; hitT = true; const o = nl[li] || (nl[li] = new Float32Array(cur.layers[li].tris)); o[k + c * 3] += d[0]; o[k + c * 3 + 1] += d[1]; o[k + c * 3 + 2] += d[2]; } if (hitT && F[i] >= 0 && fac[F[i]].o) { const w = touched.get(li) || new Set(); w.add(g - start[j]); touched.set(li, w); } }
+      cur = Object.assign({}, cur, { layers: cur.layers.map((l, i) => (nl[i] ? Object.assign({}, l, { tris: nl[i], vol: Math.abs(volume(nl[i])) }) : l)), _pc: null }); }
+    if (cur === orig) return null; const changed = []; let pieces = 0;
+    touched.forEach((w, li) => { const faces = [...w]; changed.push({ layer: li, faces }); const n = orig.layers[li].tris.length / 9, all = new Int32Array(n); for (let i = 0; i < n; i++) all[i] = i; const P = piecesOf(orig.layers[li].tris, all, 1 / f); pieces += new Set(faces.map((x) => P.of.get(x))).size; });
+    return { model: cur, changed, pieces }; }
   const E = {
     FORMATS: { stl: 'STL', obj: 'OBJ', '3mf': '3MF', '3dm': 'Rhino', skp: 'SketchUp', rvt: 'Revit' },
     SERVER: ['skp', 'rvt'], BED, MIN_WALL,
@@ -464,7 +502,7 @@
       return { grams, hours: Math.max(0.5, Math.round((grams / GPH) * 2) / 2) };
     },
     bodies,
-    crop, mainCluster, floating, removeTris, pieceAt, trisOf, deleteSel, restore, thinPieces,
+    crop, mainCluster, floating, removeTris, pieceAt, trisOf, deleteSel, restore, thinPieces, thicken,
     UNIT_MM,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = E; else root.MASSAEngine = E;
