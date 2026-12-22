@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ניהול · מסה | MASSA</title>
-<link rel="icon" href="img/icon.svg?v=1" type="image/svg+xml">
-<link rel="icon" href="img/icon-32.png?v=1" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=1">
+<link rel="icon" href="img/icon.svg?v=2" type="image/svg+xml">
+<link rel="icon" href="img/icon-32.png?v=2" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=2">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -203,7 +203,7 @@ function shell(body){
   const todo = S.orders.filter(o=>['quote','urgent','paywait','fix'].includes(o.status)).length;
   const admin = S.me.role==='admin';
   const tabs = [['board','היום',todo],['desk','מסירה'],['all','כל ההזמנות'],['stock','מלאי צבעים'],...(admin?[['settings','מחירים והגדרות'],['team','צוות']]:[])];
-  $('#app').innerHTML = `<header class="top"><div class="logo">מסה<small>ניהול</small></div>
+  $('#app').innerHTML = `<header class="top"><div class="logo"><img src="img/mark-dark.svg?v=1" alt="" width="33" height="32" style="vertical-align:-9px;margin-inline-end:10px">מסה<small>ניהול</small></div>
    <nav class="tabs" aria-label="אזורי ניהול">${tabs.map(([k,t,n])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}" ${S.tab===k?'aria-current="page"':''}>${t}${n?`<span class="cnt">${n}</span>`:''}</button>`).join('')}</nav>
    <div class="me">${esc(S.me.full_name||S.user.email)} · ${S.me.role==='admin'?'מנהלת':'נציג/ה'}<button data-out="1">יציאה</button></div></header>
    <main>${body}</main>

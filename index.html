@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>מסה | MASSA</title>
 <meta name="description" content="הדפסת מודלים בתלת-ממד לסטודנטים לאדריכלות. מעלים קובץ, מקבלים מודל.">
-<link rel="icon" href="img/icon.svg?v=1" type="image/svg+xml">
-<link rel="icon" href="img/icon-32.png?v=1" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=1">
+<link rel="icon" href="img/icon.svg?v=2" type="image/svg+xml">
+<link rel="icon" href="img/icon-32.png?v=2" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=2">
 <link rel="manifest" href="site.webmanifest">
 <meta name="theme-color" content="#F3EFEB">
 <meta property="og:title" content="מסה | MASSA">
 <meta property="og:description" content="הדפסת מודלים בתלת-ממד לסטודנטים לאדריכלות. מעלים קובץ, מקבלים מודל.">
-<meta property="og:image" content="https://massastudio.github.io/img/icon-512.png">
+<meta property="og:image" content="https://massastudio.github.io/img/icon-512.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -357,7 +357,7 @@ const TABOF={home:'home',menu:'home',info:'home',orders:'orders',p_plot:'orders'
 const tabOf=id=>TABOF[id]||(id.startsWith('a_')?'a_upload':id.startsWith('b_')?'b_lib':'home');
 function shell(sc){const isRoot=TABS.some(t=>t[0]===S.scr)&&S.scr!=='a_upload'&&S.scr!=='b_lib'||S.scr==='a_upload'&&!S.hist.length||S.scr==='b_lib'&&!S.hist.length;
  const back=S.hist.length&&!['home','orders'].includes(S.scr);
- let h=`<div class="sbar"><i></i></div><div class="top">${back?'<button class="ib" data-back="1" aria-label="חזרה">→</button>':''}<div class="logo">מסה | MASSA ${back?'':'<small>הדפסות תלת-ממד</small>'}</div><button class="ib" data-go="menu" aria-label="תפריט"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button></div>`;
+ let h=`<div class="sbar"><i></i></div><div class="top">${back?'<button class="ib" data-back="1" aria-label="חזרה">→</button>':''}<div class="logo"><img src="img/mark.svg?v=1" alt="" width="27" height="26" style="vertical-align:-6px;margin-inline-end:8px">מסה | MASSA ${back?'':'<small>הדפסות תלת-ממד</small>'}</div><button class="ib" data-go="menu" aria-label="תפריט"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button></div>`;
  if(sc.prog){h+=`<div class="prog">${Array.from({length:sc.prog[1]},(_,i)=>`<span class="${i<sc.prog[0]?'on':''}"></span>`).join('')}</div>`}
  h+=`<div class="body">${sc.title?`<h2>${sc.title}</h2>`:''}${sc.sub?`<p class="sub">${sc.sub}</p>`:''}${sc.body}</div>`;
  if(sc.foot)h+=`<div class="foot">${sc.foot}</div>`;
@@ -1000,6 +1000,6 @@ document.addEventListener('focusin',e=>{const r=e.target.closest&&e.target.close
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="live.js?v=20"></script>
-<script src="desk.js?v=18"></script>
+<script src="desk.js?v=19"></script>
 </body>
 </html>
