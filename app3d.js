@@ -128,6 +128,9 @@
       if (box.isEmpty()) box.set(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1));
       const rf = robustFit(sel.map((i) => model.layers[i] && model.layers[i].tris).filter(Boolean), THREE), c = rf ? rf.c : box.getCenter(new THREE.Vector3()), s = rf ? rf.s : box.getSize(new THREE.Vector3()); v.group.position.set(0, 0, 0); v.group.children.forEach((o) => o.position.set(-c.x, -c.y, -c.z));
       v.r = Math.max(s.x, s.y, s.z, bedR) || 1; v.dist = v.r * 2.1; v.tgt.set(0, 0, 0); v.offC = c.clone(); v.hl = null;
+      /* optional: start zoomed on one spot (a far stray piece the user has to click) */
+      if (ov && ov.zoomTo) { const k = 1 / (ov.f || 1), z = ov.zoomTo, m = [0, 1, 2].map((i) => (z[0][i] + z[1][i]) / 2 * k), sz = Math.max(...[0, 1, 2].map((i) => (z[1][i] - z[0][i]) * k));
+        v.tgt.set(m[0] - c.x, m[2] - c.z, -(m[1] - c.y)); v.dist = Math.max(v.r * 0.002, sz * 3); }
     }
     v.pickCb = (ov && ov.onPick) || null; if (ov && ov.hl !== undefined) setHL(ov.hl);
     if (!v.mPickBound) { v.mPickBound = true; const cv = v.renderer.domElement; let d0 = null;
