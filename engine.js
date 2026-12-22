@@ -305,8 +305,10 @@
     const ls = model.layers.filter((_, i) => sel.includes(i)); let n = 0; ls.forEach((l) => { n += l.tris.length / 9; }); if (!n) return null;
     const step = Math.max(1, Math.floor(n / 200000)), C = []; let k = 0;
     /* large flat faces (a site plate made of 2 triangles) get extra sample points by area, so a big plate is not read as a few far dots */
-    let X0 = Infinity, X1 = -Infinity, Y0 = Infinity, Y1 = -Infinity; ls.forEach((l) => { const t = l.tris; for (let i = 0; i < t.length; i += 3) { const x = t[i], y = t[i + 1]; if (x < X0) X0 = x; if (x > X1) X1 = x; if (y < Y0) Y0 = y; if (y > Y1) Y1 = y; } });
-    const cellA = Math.pow(Math.max(X1 - X0, Y1 - Y0) / 90, 2) || 1;
+    /* sample spacing from the robust extent (5th-95th percentile of vertices), so one far stray object does not make the sampling coarse */
+    const xs = [], ys = []; ls.forEach((l) => { const t = l.tris, st3 = Math.max(1, Math.floor(t.length / 3 / 20000)) * 3; for (let i = 0; i < t.length; i += st3) { xs.push(t[i]); ys.push(t[i + 1]); } });
+    xs.sort((p, q) => p - q); ys.sort((p, q) => p - q); const pc = (A, f) => A[Math.min(A.length - 1, Math.floor(A.length * f))];
+    const cellA = Math.pow(Math.max(pc(xs, 0.95) - pc(xs, 0.05), pc(ys, 0.95) - pc(ys, 0.05)) / 90, 2) || 1;
     ls.forEach((l) => { const t = l.tris; for (let i = 0; i < t.length; i += 9) { if ((k++ % step) !== 0) continue;
       const ax = t[i], ay = t[i + 1], bx = t[i + 3], by = t[i + 4], cx = t[i + 6], cy = t[i + 7], ar = Math.abs((bx - ax) * (cy - ay) - (cx - ax) * (by - ay)) / 2;
       const g = Math.min(100, Math.max(1, Math.ceil(Math.sqrt(2 * ar / cellA))));
