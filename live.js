@@ -8,10 +8,10 @@ const render=()=>H.get('render')();
 /* חשבון הסטודנטית נשמר בנפרד מהכניסה לדף הניהול, כדי שמנהלת שמחוברת באותו דפדפן לא תיכנס אוטומטית גם לאתר */
 const sb=supabase.createClient(MASSA_CFG.url,MASSA_CFG.key,{auth:{storageKey:'massa-student-auth'}});
 window.MASSA_LIVE=true;
-{const st=document.createElement('style');st.textContent='.jumps,.side,.disclaim,.wrap>h1,.wrap>.lead{display:none!important}';document.head.appendChild(st)}
+{const st=document.createElement('style');st.textContent='.jumps,.side,.disclaim,.wrap>h1,.wrap>.lead{display:none!important}.purp{display:flex;gap:8px}.pp{flex:1;font:inherit;font-size:15px;min-height:44px;border-radius:10px;border:1.5px solid #d5dbe0;background:#fff;color:#1B2530;cursor:pointer}.pp.on{border-color:#1B2530;background:#1B2530;color:#fff;font-weight:700}';document.head.appendChild(st)}
 
 /* ---------- מצב ---------- */
-const L={ready:false,user:null,prof:null,login:{step:'email',email:'',name:'',phone:'',err:'',busy:false,sentAt:0},pf:{err:'',busy:false},rows:[],chan:null,busy:''};
+const L={ready:false,user:null,prof:null,login:{step:'email',mode:'signup',purpose:'',note:'',email:'',name:'',phone:'',err:'',busy:false,sentAt:0},pf:{err:'',busy:false},rows:[],chan:null,busy:''};
 S.orders=[];S.plots=[];S.points=0;S.path=0;S.deadline=null;S.scr='home';
 TABOF.login='home';TABOF.profile='home';TABOF.quote='orders';
 const PHONE_RE=/^(?:\+972|0)(?:5\d|[2-4]|[89]|7\d)\d{7}$/;
@@ -57,15 +57,21 @@ SC.login=()=>{const g=L.login;
   ${g.err?`<div class="banner err" role="alert">${g.err}</div>`:''}
   <button class="btn" type="submit" ${g.busy?'disabled':''}>${g.busy?'בודקים…':'כניסה'}</button></form>
   <div class="row2" style="margin-top:10px"><button class="lnk" data-lgresend="1">לא הגיע? שליחה שוב</button><button class="lnk" data-lgback="1">שינוי מייל</button></div>`};
- const withFile=!!(S.a&&S.a.file);
- return {title:withFile?'הדגם בדרך למשטח':'מי מזמינה?',sub:withFile?'בינתיים נשלים פרטים. נשלח לך קוד למייל, בלי סיסמה.':'שם, טלפון ומייל. נשלח לך קוד למייל, בלי סיסמה.',body:`<form id="lgmail" novalidate>
+ const note=g.note?`<div class="banner" role="status" style="margin-bottom:12px">${g.note}</div>`:'',err=g.err?`<div class="banner err" role="alert">${g.err}</div>`:'';
+ const mail=`<div class="lbl">מייל</div><div class="field big"><input id="lge" type="email" dir="ltr" autocomplete="email" inputmode="email" placeholder="name@gmail.com" aria-label="מייל" value="${esc(g.email)}" style="width:100%"></div>`;
+ if(g.mode==='signin')return {title:'כניסה לחשבון',sub:'נשלח לך קוד למייל. בלי סיסמה.',body:`${note}<form id="lgmail" novalidate>${mail}${err}
+  <button class="btn" type="submit" style="margin-top:14px" ${g.busy?'disabled':''}>${g.busy?'שולחים…':'שליחת קוד'}</button></form>
+  <p class="sub" style="margin-top:16px">עוד אין חשבון? <button class="lnk" data-lgmode="signup">הרשמה</button></p>`};
+ const P=[['study','לימודים'],['work','עבודה'],['other','אחר']];
+ return {title:'יצירת חשבון',sub:'שלושה פרטים, ונשלח לך קוד למייל. בלי סיסמה.',body:`${note}<form id="lgmail" novalidate>
   <div class="lbl">שם מלא</div><div class="field big"><input id="lgn" autocomplete="name" maxlength="80" aria-label="שם מלא" value="${esc(g.name)}" style="width:100%"></div>
   <div class="lbl">טלפון נייד</div><div class="field big"><input id="lgp" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="16" placeholder="050-1234567" aria-label="טלפון נייד" value="${esc(g.phone)}" style="width:100%"></div>
-  <div class="lbl">מייל</div><div class="field big"><input id="lge" type="email" dir="ltr" autocomplete="email" inputmode="email" placeholder="name@gmail.com" aria-label="מייל" value="${esc(g.email)}" style="width:100%"></div>
-  <p class="sub" style="font-size:12px;margin:4px 0 10px">הטלפון משמש רק ליצירת קשר על ההזמנות שלך. הקוד נשלח למייל.</p>
-  ${g.err?`<div class="banner err" role="alert">${g.err}</div>`:''}
-  <button class="btn" type="submit" ${g.busy?'disabled':''}>${g.busy?'שולחים…':'שליחת קוד למייל'}</button></form>
-  <p class="sub" style="font-size:13px;margin-top:14px">בכניסה מטלפון של חבר: החבר יוצא מהחשבון שלו בתפריט, ואת נכנסת עם הפרטים שלך. בסוף לוחצים "יציאה".</p>`};
+  ${mail}
+  <div class="lbl">המודלים בשביל <span style="font-weight:400;color:#6E6761">(לא חובה)</span></div>
+  <div class="purp" role="radiogroup" aria-label="המודלים בשביל">${P.map(([k,v])=>`<button type="button" role="radio" aria-checked="${g.purpose===k}" class="pp${g.purpose===k?' on':''}" data-lgpurp="${k}">${v}</button>`).join('')}</div>
+  <p class="sub" style="font-size:12px;margin:8px 0 10px">הטלפון משמש רק לעדכונים על ההזמנות שלך.</p>${err}
+  <button class="btn" type="submit" ${g.busy?'disabled':''}>${g.busy?'שולחים…':'שליחת קוד'}</button></form>
+  <p class="sub" style="margin-top:16px">יש כבר חשבון? <button class="lnk" data-lgmode="signin">כניסה</button></p>`};
 };
 SC.profile=()=>{const p=L.prof||{},first=needProfile(),f=L.pf;
  return {title:first?'עוד רגע מתחילים':'פרופיל',sub:first?'פעם אחת בלבד. כך נדע למי שייכת ההזמנה ואיך ליצור איתך קשר כשהמודל מוכן.':`<span dir="ltr">${esc(L.user?L.user.email:'')}</span>`,body:`<form id="pfform" novalidate>
@@ -140,7 +146,7 @@ H.set('render',function(){
  _render();
  if(S.scr==='track')clearInterval(S.timer);
  if(S.scr==='home'&&L.user&&!needProfile()&&!S.orders.some(o=>o.state!=='past'))startHint();
- const f=document.getElementById(S.scr==='login'?(L.login.step==='code'?'lgc':'lgn'):'');if(f&&!L.login.busy&&!L.focused){L.focused=true;f.focus()}});
+ const f=document.getElementById(S.scr==='login'?(L.login.step==='code'?'lgc':L.login.mode==='signin'?'lge':'lgn'):'');if(f&&!L.login.busy&&!L.focused){L.focused=true;f.focus()}});
 
 /* חץ עדין אל "הזמנה חדשה" כשעוד אין הזמנות */
 {const st=document.createElement('style');st.textContent='.mhint{position:absolute;z-index:5;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:2px;color:#F26B38;font-size:13px;font-weight:700;transform:translateX(50%)}.mhint svg{animation:mhb 1.4s ease-in-out 4}@keyframes mhb{0%,100%{transform:translateY(0)}50%{transform:translateY(7px)}}@media (prefers-reduced-motion:reduce){.mhint svg{animation:none}}';document.head.appendChild(st)}
@@ -220,18 +226,18 @@ H.set('payA',async function(){const a=S.a,l=aLines(),tot=sum(l),urg=a.day&&rInfo
 /* ---------- פעולות ---------- */
 async function rpc(name,args,ok){L.busy='רגע…';render();const {data,error}=await sb.rpc(name,args);L.busy='';
  if(error){S.toast='הפעולה לא הצליחה. נסי שוב';render();return null}await loadOrders();await loadProfile();if(ok)ok(data);render();return data}
-async function sendCode(){const g=L.login,em=g.email.trim().toLowerCase();
- if(g.name.trim().length<2){g.err='צריך לכתוב שם מלא';render();return}
- if(!PHONE_RE.test(normPhone(g.phone))){g.err='צריך מספר טלפון תקין, למשל 050-1234567';render();return}
+async function sendCode(){const g=L.login,em=g.email.trim().toLowerCase(),up=g.mode!=='signin';
+ if(up&&g.name.trim().length<2){g.err='צריך לכתוב שם מלא';render();return}
+ if(up&&!PHONE_RE.test(normPhone(g.phone))){g.err='צריך מספר טלפון תקין, למשל 050-1234567';render();return}
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){g.err='צריך כתובת מייל מלאה, למשל name@gmail.com';render();return}
- try{localStorage.setItem('massa-pending',JSON.stringify({email:em,name:g.name.trim(),phone:normPhone(g.phone)}))}catch(_){}
+ if(up)try{localStorage.setItem('massa-pending',JSON.stringify({email:em,name:g.name.trim(),phone:normPhone(g.phone),purpose:g.purpose||null}))}catch(_){}
  g.email=em;g.busy=true;g.err='';render();
- const {error}=await sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:true}});
+ const {error}=await sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname,shouldCreateUser:up}});
  g.busy=false;
- if(error){g.err=/rate|seconds|limit/i.test(error.message)?'נשלחו כבר כמה קודים. כדאי לחכות דקה ולנסות שוב.':'לא הצלחנו לשלוח קוד. כדאי לבדוק את הכתובת ולנסות שוב.';render();return}
+ if(error){g.err=!up&&/signup|not allowed|not found/i.test(error.message)?'לא מצאנו חשבון עם המייל הזה. אפשר להירשם בלחיצה על "הרשמה".':/rate|seconds|limit/i.test(error.message)?'נשלחו כבר כמה קודים. כדאי לחכות דקה ולנסות שוב.':'לא הצלחנו לשלוח קוד. כדאי לבדוק את הכתובת ולנסות שוב.';render();return}
  g.step='code';g.sentAt=Date.now();L.focused=false;render()}
 document.addEventListener('submit',async e=>{const f=e.target;
- if(f.id==='lgmail'){e.preventDefault();const g=L.login;g.name=document.getElementById('lgn').value;g.phone=document.getElementById('lgp').value;g.email=document.getElementById('lge').value;sendCode();return}
+ if(f.id==='lgmail'){e.preventDefault();const g=L.login;const n=document.getElementById('lgn'),ph=document.getElementById('lgp');if(n)g.name=n.value;if(ph)g.phone=ph.value;g.email=document.getElementById('lge').value;sendCode();return}
  if(f.id==='lgcode'){e.preventDefault();const g=L.login,c=document.getElementById('lgc').value.replace(/\D/g,'');
   if(c.length<6){g.err='צריך להקליד את כל הספרות מהמייל';render();return}
   g.busy=true;g.err='';L.verifying=true;render();
@@ -249,6 +255,8 @@ document.addEventListener('submit',async e=>{const f=e.target;
 document.addEventListener('click',async e=>{const t=e.target.closest('button,[data-part]');if(!t)return;const ds=t.dataset;
  const stop=()=>{e.stopPropagation();e.preventDefault()};
  if(ds.quote){stop();S.quoteId=+ds.quote;go('quote');return}
+ if(ds.lgmode){stop();const g=L.login;g.mode=ds.lgmode;g.err='';g.step='email';L.focused=false;render();return}
+ if(ds.lgpurp){stop();const g=L.login;g.purpose=g.purpose===ds.lgpurp?'':ds.lgpurp;render();return}
  if(ds.lgback){stop();L.login.step='email';L.login.err='';L.focused=false;render();return}
  if(ds.lgresend){stop();if(Date.now()-L.login.sentAt<60000){L.login.err=`אפשר לבקש קוד חדש בעוד ${Math.ceil((60000-(Date.now()-L.login.sentAt))/1000)} שניות.`;render();return}sendCode();return}
  if(ds.go==='profile'){L.pf={err:'',busy:false}}
@@ -269,10 +277,11 @@ document.addEventListener('change',e=>{if(e.target.id==='dl'&&L.user)setTimeout(
 /* פרטים שמולאו במסך הכניסה נשמרים בחשבון אחרי האימות (גם בכניסה דרך הקישור במייל) */
 async function savePending(sess){if(!sess)return;let p=null;try{p=JSON.parse(localStorage.getItem('massa-pending')||'null')}catch(_){}
  if(!p||!sess.user||(sess.user.email||'').toLowerCase()!==p.email)return;
- const {error}=await sb.from('profiles').update({full_name:p.name,phone:p.phone}).eq('id',sess.user.id);if(!error)try{localStorage.removeItem('massa-pending')}catch(_){}}
+ const {error}=await sb.from('profiles').update(Object.assign({full_name:p.name,phone:p.phone},p.purpose?{purpose:p.purpose}:{})).eq('id',sess.user.id);if(!error)try{localStorage.removeItem('massa-pending')}catch(_){}}
 window.__massaUser=()=>!!L.user;
+window.__massaLogin=(mode,note)=>{const g=L.login;if(mode)g.mode=mode;g.note=note||'';g.err='';if(g.step!=='code')g.step='email';L.focused=false;render()};
 window.__massaReload=async()=>{if(L.user){await loadOrders();render()}};
 /* ---------- התחלה ---------- */
-sb.auth.onAuthStateChange((ev,sess)=>{if(ev==='SIGNED_OUT'){L.login={step:'email',email:'',name:'',phone:'',err:'',busy:false,sentAt:0};onSession(null)}else if((ev==='SIGNED_IN'||ev==='INITIAL_SESSION')&&!L.verifying)setTimeout(async()=>{await savePending(sess);onSession(sess)},0)});
+sb.auth.onAuthStateChange((ev,sess)=>{if(ev==='SIGNED_OUT'){L.login={step:'email',mode:'signup',purpose:'',note:'',email:'',name:'',phone:'',err:'',busy:false,sentAt:0};onSession(null)}else if((ev==='SIGNED_IN'||ev==='INITIAL_SESSION')&&!L.verifying)setTimeout(async()=>{await savePending(sess);onSession(sess)},0)});
 render();
 })();
