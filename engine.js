@@ -389,6 +389,23 @@
     if (group) { const touch = (a, b) => [0, 1, 2].every((k) => a.mn[k] <= b.mx[k] + tol && b.mn[k] <= a.mx[k] + tol); const inS = new Set(set); let grew = true;
       while (grew) { grew = false; for (const p of P.list) { if (inS.has(p)) continue; if (set.some((s) => touch(s, p))) { inS.add(p); set.push(p); grew = true; } } if (set.length > 5000) break; } }
     const faces = []; set.forEach((p) => p.faces.forEach((x) => faces.push(x))); return { layer: li, faces, pieces: set.length }; }
+  /* whole pieces that contain thin-wall sample points (pts in mm), to colour them in the viewer */
+  function thinPieces(model, sel, pts) { const f = UNIT_MM[model.units] || 1, P = pts.map((p) => [p[0] / f, p[1] / f, p[2] / f]), out = [], cand = [], tol = 2 / f;
+    sel.forEach((li) => { const l = model.layers[li]; if (!l || !l.tris.length || l.tris.length / 9 > 600000) return; model._pc = model._pc || {}; let Q = model._pc[li];
+      if (!Q || Q.region) { const n = l.tris.length / 9, all = new Int32Array(n); for (let i = 0; i < n; i++) all[i] = i; Q = piecesOf(l.tris, all, 1 / f); model._pc[li] = Q; }
+      Q.list.forEach((pc) => cand.push({ li, pc, v: (pc.mx[0] - pc.mn[0] + tol) * (pc.mx[1] - pc.mn[1] + tol) * (pc.mx[2] - pc.mn[2] + tol) })); });
+    /* each thin point belongs to the smallest piece that contains it (a railing, not the roof it stands on) */
+    const hit = new Set(); P.forEach((p) => { let best = null; for (const c of cand) { const pc = c.pc; if ([0, 1, 2].every((k) => p[k] >= pc.mn[k] - tol && p[k] <= pc.mx[k] + tol) && (!best || c.v < best.v)) best = c; } if (best) hit.add(best); });
+    /* a big piece (a roof with a thin parapet) is marked only near the thin spots, not as a whole */
+    let mn = [1e30, 1e30, 1e30], mx = [-1e30, -1e30, -1e30]; cand.forEach((c) => { for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], c.pc.mn[k]); mx[k] = Math.max(mx[k], c.pc.mx[k]); } });
+    const D = Math.hypot(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) || 1, R = D * 0.04;
+    hit.forEach((c) => { const pc = c.pc, d = Math.hypot(pc.mx[0] - pc.mn[0], pc.mx[1] - pc.mn[1], pc.mx[2] - pc.mn[2]);
+      if (d < D * 0.2) { out.push({ layer: c.li, faces: pc.faces }); return; }
+      const t = model.layers[c.li].tris, near = P.filter((p) => [0, 1, 2].every((k) => p[k] >= pc.mn[k] - tol && p[k] <= pc.mx[k] + tol)), fs = [];
+      pc.faces.forEach((f) => { const i = f * 9, x = (t[i] + t[i + 3] + t[i + 6]) / 3, y = (t[i + 1] + t[i + 4] + t[i + 7]) / 3, z = (t[i + 2] + t[i + 5] + t[i + 8]) / 3;
+        if (near.some((p) => Math.abs(p[0] - x) < R && Math.abs(p[1] - y) < R && Math.abs(p[2] - z) < R)) fs.push(f); });
+      if (fs.length) out.push({ layer: c.li, faces: fs }); });
+    return out; }
   /* triangles of a selection, as one array (for highlighting) */
   function trisOf(model, sel) { let n = 0; sel.forEach((s) => { n += s.faces.length; }); const out = new Float32Array(n * 9); let k = 0;
     sel.forEach((s) => { const t = model.layers[s.layer].tris; s.faces.forEach((i) => { out.set(t.subarray(i * 9, i * 9 + 9), k * 9); k++; }); }); return out; }
@@ -447,7 +464,7 @@
       return { grams, hours: Math.max(0.5, Math.round((grams / GPH) * 2) / 2) };
     },
     bodies,
-    crop, mainCluster, floating, removeTris, pieceAt, trisOf, deleteSel, restore,
+    crop, mainCluster, floating, removeTris, pieceAt, trisOf, deleteSel, restore, thinPieces,
     UNIT_MM,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = E; else root.MASSAEngine = E;

@@ -95,8 +95,8 @@
   /* plan colours by height band: ground, low, middle, high, highest. clear steps read like a figure-ground plan */
   const PLAN = [[0.965, 0.968, 0.972], [0.78, 0.81, 0.85], [0.55, 0.6, 0.66], [0.33, 0.38, 0.45], [0.15, 0.19, 0.24]];
   /* highlight of picked details (model units), drawn over the model in blue */
-  function setHL(tris) { const v = V; if (!v) return; const THREE = v.THREE; if (v.hl) { v.group.remove(v.hl); v.hl.geometry.dispose(); v.hl.material.dispose(); v.hl = null; }
-    if (tris && tris.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(tris, 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x1E62C0, side: THREE.DoubleSide, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthTest: true }));
+  function setHL(tris, col) { const v = V; if (!v) return; const THREE = v.THREE; if (v.hl) { v.group.remove(v.hl); v.hl.geometry.dispose(); v.hl.material.dispose(); v.hl = null; }
+    if (tris && tris.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(tris, 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col || 0x1E62C0, side: THREE.DoubleSide, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthTest: true }));
       if (v.offC) m.position.set(-v.offC.x, -v.offC.y, -v.offC.z); v.hl = m; v.group.add(m); } draw(); }
   const SHADES = [0xd9dee3, 0xbfc7cf, 0xe8e2d6, 0xc9d3c4, 0xd6cfe0, 0xcfd9de];
   /* mount the viewer into el; layers: model.layers; sel: indices; ov: {seg: Float32Array mm, pts: [[x,y,z]] mm, f: units->mm} */
@@ -132,7 +132,7 @@
       if (ov && ov.zoomTo) { const k = 1 / (ov.f || 1), z = ov.zoomTo, m = [0, 1, 2].map((i) => (z[0][i] + z[1][i]) / 2 * k), sz = Math.max(...[0, 1, 2].map((i) => (z[1][i] - z[0][i]) * k));
         v.tgt.set(m[0] - c.x, m[2] - c.z, -(m[1] - c.y)); v.dist = Math.max(v.r * 0.002, sz * 3); }
     }
-    v.pickCb = (ov && ov.onPick) || null; if (ov && ov.hl !== undefined) setHL(ov.hl);
+    v.pickCb = (ov && ov.onPick) || null; if (ov && ov.hl !== undefined) setHL(ov.hl, ov.hlColor);
     if (!v.mPickBound) { v.mPickBound = true; const cv = v.renderer.domElement; let d0 = null;
       cv.addEventListener('pointerdown', (e) => { d0 = [e.clientX, e.clientY]; });
       cv.addEventListener('pointerup', (e) => { if (!v.pickCb || v.top || (B && v.key[0] === 'B') || !d0 || e.button !== 0 || v.multi || Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) > 6) return;
