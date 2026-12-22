@@ -171,7 +171,8 @@
         .sort((x, y) => y.vol - x.vol);
       if (!pieces.length) return;
       const total = pieces.reduce((s, x) => s + x.vol, 0) || 1, keep = [], rest = [];
-      pieces.forEach((x, i) => { (i < 40 && (x.vol / total > 0.002 || i < 12) ? keep : rest).push(x); });
+      if (L.one) { const a = new Float32Array(pieces.reduce((s, x) => s + x.tris.length, 0)); let o = 0; pieces.forEach((x) => { a.set(x.tris, o); o += x.tris.length; }); out.push({ layer: li, layerName: L.name, name: L.name, tris: a, vol: total, n: 1 }); return; }
+      pieces.forEach((x, i) => { (L.each || i < 40 && (x.vol / total > 0.002 || i < 12) ? keep : rest).push(x); });
       const one = keep.length === 1 && !rest.length;
       const base = L.name === 'המודל' ? 'גוש' : L.name;
       keep.forEach((x, i) => out.push({ layer: li, layerName: L.name, name: one ? L.name : base + ' ' + (i + 1), tris: x.tris, vol: x.vol, n: 1 }));

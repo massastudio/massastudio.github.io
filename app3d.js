@@ -197,9 +197,9 @@
     return w; }
   function wallMat(THREE) { const WK = { value: 0 }, m = new THREE.MeshPhongMaterial({ side: THREE.DoubleSide, flatShading: true, shininess: 4, specular: 0x101010 }); m.userData.WK = WK;
     m.onBeforeCompile = (sh) => { sh.uniforms.wallK = WK;
-      sh.vertexShader = 'attribute float wall;\nattribute float sunk;\nvarying float vWall;\nvarying float vSunk;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall = wall; vSunk = sunk;');
-      sh.fragmentShader = 'uniform float wallK;\nvarying float vWall;\nvarying float vSunk;\n' + sh.fragmentShader.replace(/bumpScale \*/g, '(bumpScale * mix(1.0, mix(0.08, 1.0, vWall), wallK)) *')
-        .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, diffuse, (1.0 - vWall) * 0.85 * wallK);\n diffuseColor.rgb *= 1.0 - 0.3 * vSunk;'); };
+      sh.vertexShader = 'attribute float wall;\nvarying float vWall;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall = wall;');
+      sh.fragmentShader = 'uniform float wallK;\nvarying float vWall;\n' + sh.fragmentShader.replace(/bumpScale \*/g, '(bumpScale * mix(1.0, mix(0.08, 1.0, vWall), wallK)) *')
+        .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, diffuse, (1.0 - vWall) * 0.85 * wallK);'); };
     return m; }
   /* box-projected uvs, so a texture keeps the same size on every face */
   function boxUV(tris, cell) { const n = tris.length / 3, uv = new Float32Array(n * 2);
@@ -217,15 +217,21 @@
     v.scene.add(g); B.rectObj = g; }
 
   /* polygon (line-by-line) boundary: points in model units, snapped to model corners */
-  function snapPts() { if (B.snap) return B.snap; const out = [], seen = new Set(); let n = 0;
-    for (const m of B.meshes) { const a = m.g.attributes.position.array; for (let i = 0; i < a.length; i += 3) { const k = Math.round(a[i] * 1000) + ',' + Math.round(a[i + 1] * 1000); if (seen.has(k)) continue; seen.add(k); out.push([a[i], a[i + 1]]); if (++n > 40000) break; } }
-    B.snap = out; return out; }
-  function snapTo(m, prev) { const tol = (V.r || 1) * 0.02; let best = null, bd = tol;
+  function snapPts() { if (B.snap) return B.snap; const out = [], seen = new Set();
+    const add = (all) => { for (const m of B.meshes) { const a = m.g.attributes.position.array, w = m.g.attributes.wall && m.g.attributes.wall.array, walls = !all && w && a.length > 90000; /* a finely meshed ground: only its real edges, not every grid point */
+        for (let i = 0; i < a.length; i += 3) { if (walls && !w[i / 3]) continue; const k = Math.round(a[i] * 1000) + ',' + Math.round(a[i + 1] * 1000); if (seen.has(k)) continue; seen.add(k); out.push([a[i], a[i + 1]]); if (out.length > 60000) return; } } };
+    add(false); if (!out.length) add(true); B.snap = out; return out; }
+  /* model units for so many screen pixels in the plan view, so it feels the same at every zoom */
+  const pxU = (n) => n * 2 * V.oz / ((V.el && V.el.clientHeight) || 300);
+  /* free by default. close to a corner of the model the point goes to it (Alt: off). Shift: straight lines, every 45 degrees */
+  function snapTo(m, prev, e) { if (e && e.shiftKey && prev) { const dx = m[0] - prev[0], dy = m[1] - prev[1], q = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4, L = dx * Math.cos(q) + dy * Math.sin(q); return { p: [prev[0] + Math.cos(q) * L, prev[1] + Math.sin(q) * L], kind: 'angle' }; }
+    if (B.noSnap || (e && e.altKey)) return { p: m, kind: 'free' }; let best = null, bd = pxU(9);
     for (const p of snapPts()) { const d = Math.hypot(p[0] - m[0], p[1] - m[1]); if (d < bd) { bd = d; best = p; } }
-    if (best) return { p: best.slice(), kind: 'corner' };
-    if (prev) { const dx = m[0] - prev[0], dy = m[1] - prev[1], ang = Math.atan2(dy, dx), step = Math.PI / 4, q = Math.round(ang / step) * step;
-      if (Math.abs(ang - q) < 0.06) { const L = Math.hypot(dx, dy); return { p: [prev[0] + Math.cos(q) * L, prev[1] + Math.sin(q) * L], kind: 'angle' }; } }
-    return { p: m, kind: 'free' }; }
+    return best ? { p: best.slice(), kind: 'corner' } : { p: m, kind: 'free' }; }
+  /* the point or the side of the drawn shape that is under the pointer */
+  function polyHit(m, touch) { const sh = B.shape; if (!sh || !sh.pts.length) return null; const T = pxU(touch ? 20 : 11); let bi = -1, bd = T; sh.pts.forEach((p, i) => { const d = Math.hypot(p[0] - m[0], p[1] - m[1]); if (d < bd) { bd = d; bi = i; } }); if (bi >= 0) return { i: bi };
+    if (!sh.closed) return null; const n = sh.pts.length; let be = -1; bd = pxU(touch ? 16 : 8); for (let i = 0; i < n; i++) { const a = sh.pts[i], b = sh.pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((m[0] - a[0]) * dx + (m[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(m[0] - a[0] - t * dx, m[1] - a[1] - t * dy); if (d < bd) { bd = d; be = i; } } return be >= 0 ? { edge: be } : null; }
+  let DOT = null; function roundDot() { if (DOT) return DOT; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.beginPath(); x.arc(32, 32, 30, 0, 7); x.fill(); return (DOT = new V.THREE.CanvasTexture(c)); }
   function showPoly(cursor) { const v = V, THREE = v.THREE; if (B.polyObj) { v.scene.remove(B.polyObj); B.polyObj.traverse((o) => { o.geometry && o.geometry.dispose(); }); B.polyObj = null; }
     const sh = B.shape; if (!sh || !sh.pts || (!sh.pts.length && !cursor)) { draw(); return; }
     const h = (B.zTop || 0) + 0.003 * v.r, P = (q) => new THREE.Vector3(q[0] - B.c.x, h, -(q[1] - B.c.y)), g = new THREE.Group();
@@ -235,17 +241,28 @@
       tri.forEach((t) => t.forEach((i) => { const w = P(sh.pts[i]); pos.push(w.x, w.y, w.z); })); const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.add(new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ color: 0xD35400, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthTest: false }))); }
     const dots = sh.pts.map(P); if (cursor && !sh.closed) dots.push(P(cursor.p));
-    const dg = new THREE.BufferGeometry().setFromPoints(dots); g.add(new THREE.Points(dg, new THREE.PointsMaterial({ color: 0xD35400, size: 8, sizeAttenuation: false, depthTest: false })));
+    const dot = (P_, col, size) => { if (P_.length) { const q = new THREE.Points(new THREE.BufferGeometry().setFromPoints(P_), new THREE.PointsMaterial({ color: col, size, sizeAttenuation: false, depthTest: false, map: roundDot(), transparent: true, alphaTest: 0.4 })); q.renderOrder = 11; g.add(q); } };
+    const px = Math.min(2, window.devicePixelRatio || 1); dot(dots, 0xC2410C, 13 * px); dot(dots, 0xffffff, 8 * px); if (B.ptSel !== null && B.ptSel !== undefined && sh.pts[B.ptSel]) { dot([P(sh.pts[B.ptSel])], 0x1F1C1A, 19 * px); dot([P(sh.pts[B.ptSel])], 0xF26B38, 12 * px); }
+    if (B.ghost) dot([P(B.ghost)], 0xF26B38, 9 * px);
     if (cursor && cursor.kind === 'corner' && !sh.closed) { const rg = new THREE.BufferGeometry().setFromPoints([P(cursor.p)]); g.add(new THREE.Points(rg, new THREE.PointsMaterial({ color: 0x1E62C0, size: 16, sizeAttenuation: false, depthTest: false, transparent: true, opacity: 0.6 }))); }
     g.renderOrder = 10; v.scene.add(g); B.polyObj = g; draw(); }
   const rectEq = (a, b) => (!a && !b) || (a && b && a.every((x, i) => x === b[i]));
   let B = null; // {key, meshes:[{id, mesh, edges}], onPick}
+  /* what is under the pointer. bodies in `skip` (the ground of a site) are not picked but still hide what is behind them.
+     tol: a near miss of up to so many pixels still counts, so small buildings are easy to hit */
+  function pickAt(x, y, r, tol) { const v = V, THREE = v.THREE, rc = new THREE.Raycaster(), vis = B.meshes.filter((m) => m.mesh.visible), a = vis.filter((m) => !B.skip.has(m.id)).map((m) => m.mesh), s = vis.filter((m) => B.skip.has(m.id)).map((m) => m.mesh);
+    const at = (px, py) => { rc.setFromCamera(new THREE.Vector2(px / r.width * 2 - 1, -py / r.height * 2 + 1), v.cam); const h = rc.intersectObjects(a, false)[0]; if (!h) return null; if (s.length) { const g = rc.intersectObjects(s, false)[0]; if (g && g.distance < h.distance) return null; } return h.object.userData.id; };
+    let id = at(x, y); if (id !== null || !tol || !s.length) return id; for (const d of [tol / 2, tol]) for (let k = 0; k < 8; k++) { id = at(x + Math.cos(k * Math.PI / 4) * d, y + Math.sin(k * Math.PI / 4) * d); if (id !== null) return id; } return null; }
+  /* bring one body to the middle of the view, seen from above enough to clear its neighbours */
+  let fly = 0;
+  function focusBody(id) { const v = V, m = B && B.meshes.find((q) => q.id === id); if (!m) return; const b = m.g.boundingBox, s = b.getSize(new v.THREE.Vector3()), c = b.getCenter(new v.THREE.Vector3()), to = new v.THREE.Vector3(c.x - B.c.x, c.z - B.c.z, -(c.y - B.c.y)), from = v.tgt.clone(), d0 = v.dist, d1 = Math.min(v.dist, Math.max(Math.max(s.x, s.y, s.z) * 5, v.r * 0.6)), r0 = v.rx, r1 = Math.min(v.rx, -0.9), t0 = performance.now(), n = ++fly, ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 450;
+    const step = () => { if (n !== fly || !V) return; let t = Math.min(1, (performance.now() - t0) / ms); const e = 1 - Math.pow(1 - t, 3); v.tgt.lerpVectors(from, to, e); v.dist = d0 + (d1 - d0) * e; v.rx = r0 + (r1 - r0) * e; draw(); if (t < 1) requestAnimationFrame(step); }; step(); }
   function mountBodies(el, bodies, look, sel, onPick, key, opts) {
     opts = opts || {};
     if (!el || !window.THREE) return; const v = ensure(), THREE = v.THREE, selSet = new Set(sel);
     if (B && opts.keep && B.keep === opts.keep && B.key !== key && v.key === 'B' + B.key) { /* same model, a few bodies changed: rebuild only those, and leave the view where it is */
       const old = new Map(B.meshes.map((m) => [m.id, m])), cell = opts.cell || 1; B.meshes = bodies.map((b) => { const o = old.get(b.id); if (o && o.g.attributes.position.array === b.tris) { old.delete(b.id); return o; }
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b.tris, 3)); g.computeVertexNormals(); g.computeBoundingBox(); g.setAttribute('uv', new THREE.BufferAttribute(boxUV(b.tris, cell), 2)); g.setAttribute('wall', new THREE.BufferAttribute(wallAttr(b.tris), 1)); if (b.tris.sunk) g.setAttribute('sunk', new THREE.BufferAttribute(b.tris.sunk, 1));
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b.tris, 3)); g.computeVertexNormals(); g.computeBoundingBox(); g.setAttribute('uv', new THREE.BufferAttribute(boxUV(b.tris, cell), 2)); g.setAttribute('wall', new THREE.BufferAttribute(wallAttr(b.tris), 1));
         const m = { id: b.id, g }; m.mesh = new THREE.Mesh(g, wallMat(THREE)); m.mesh.userData.id = b.id; m.mesh.raycast = function (rc, out) { const q = this.geometry; this.geometry = m.g; THREE.Mesh.prototype.raycast.call(this, rc, out); this.geometry = q; }; m.edges = new THREE.LineSegments(new THREE.EdgesGeometry(g, g.attributes.position.count > 3e4 ? 50 : 30), new THREE.LineBasicMaterial({ color: 0x1b2530, transparent: true, opacity: 0.35 }));
         [m.mesh, m.edges].forEach((x) => { x.position.set(-B.c.x, -B.c.y, -B.c.z); v.group.add(x); }); return m; });
       old.forEach((m) => { [m.mesh, m.edges].forEach((x) => { if (x) { v.group.remove(x); x.material.dispose(); if (x.geometry !== m.g) x.geometry.dispose(); } }); m.g.dispose(); if (B.base) delete B.base[m.id]; }); B.key = key; v.key = 'B' + key; B.snap = null; }
@@ -259,7 +276,7 @@
       if (B.plan) { const zs = []; let tot = 0; B.meshes.forEach((m) => { tot += m.g.attributes.position.count; }); const st = Math.max(1, Math.floor(tot / 50000));
         B.meshes.forEach((m) => { const a = m.g.attributes.position.array; for (let i = 2; i < a.length; i += 3 * st) zs.push(a[i]); }); zs.sort((x, y) => x - y);
         zl = zs[Math.floor(zs.length * 0.03)] || 0; zh = zs[Math.floor(zs.length * 0.97)] || 1; if (zh - zl < 1e-9) zh = zl + 1; }
-      B.meshes.forEach((m) => { m.g.setAttribute('uv', new THREE.BufferAttribute(boxUV(m.g.attributes.position.array, cell), 2)); m.g.setAttribute('wall', new THREE.BufferAttribute(wallAttr(m.g.attributes.position.array), 1)); { const k = m.g.attributes.position.array.sunk; if (k) m.g.setAttribute('sunk', new THREE.BufferAttribute(k, 1)); }
+      B.meshes.forEach((m) => { m.g.setAttribute('uv', new THREE.BufferAttribute(boxUV(m.g.attributes.position.array, cell), 2)); m.g.setAttribute('wall', new THREE.BufferAttribute(wallAttr(m.g.attributes.position.array), 1));
         if (B.plan) { const a = m.g.attributes.position.array, col = new Float32Array(a.length); for (let i = 0; i < a.length; i += 9) { const z = Math.max(a[i + 2], a[i + 5], a[i + 8]), t = Math.max(0, Math.min(1, (z - zl) / (zh - zl))), band = t < 0.06 ? 0 : t < 0.22 ? 1 : t < 0.45 ? 2 : t < 0.7 ? 3 : 4, C = PLAN[band];
             for (let j = 0; j < 9; j += 3) { col[i + j] = C[0]; col[i + j + 1] = C[1]; col[i + j + 2] = C[2]; } } m.g.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
         m.mesh = new THREE.Mesh(m.g, B.plan ? new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }) : wallMat(THREE)); m.mesh.userData.id = m.id; m.mesh.raycast = function (rc, out) { const g = this.geometry; this.geometry = m.g; THREE.Mesh.prototype.raycast.call(this, rc, out); this.geometry = g; }; v.group.add(m.mesh);
@@ -269,22 +286,26 @@
       if (!v.pickBound) { v.pickBound = true; const cv = v.renderer.domElement; let d0 = null;
         const toModel = (e) => { const r = cv.getBoundingClientRect(), p = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(p, v.top ? v.ocam : v.cam);
           const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3(); if (!rc.ray.intersectPlane(pl, hit)) return null; return [hit.x + B.c.x, -hit.z + B.c.y]; };
-        let rs = null;
-        cv.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || v.top || !B || v.key[0] !== 'B' || e.buttons) return; const r = cv.getBoundingClientRect(), p = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(p, v.cam);
-          const hit = rc.intersectObjects(B.meshes.map((m) => m.mesh).filter((o) => o.visible), false)[0], id = hit ? hit.object.userData.id : null; if (id !== B.hover || id !== null) hoverBody(id, e.clientX - r.left, e.clientY - r.top); });
-        cv.addEventListener('pointerleave', () => { if (B && B.hover !== null) hoverBody(null); });
-        cv.addEventListener('pointerdown', (e) => { d0 = [e.clientX, e.clientY, Date.now()]; if (v.top && v.nptr > 1) { if (rs) { rs = null; B.rect = B.rect0 || null; showRect(); draw(); } return; } if (v.top && B && B.onRect && B.mode === 'rect' && e.button === 0) { const m = toModel(e); if (m) { rs = m; B.rect0 = B.rect ? B.rect.slice() : null; } } });
-        cv.addEventListener('pointermove', (e) => { if (v.top && B && B.mode === 'poly' && e.pointerType === 'mouse' && B.shape && !B.shape.closed) { const m = toModel(e); if (m) showPoly(snapTo(m, B.shape.pts[B.shape.pts.length - 1])); return; } if (!rs || !v.top || v.nptr > 1) return; const m = toModel(e); if (!m) return; B.rect = [Math.min(rs[0], m[0]), Math.min(rs[1], m[1]), Math.max(rs[0], m[0]), Math.max(rs[1], m[1])]; showRect(); draw(); });
-        cv.addEventListener('pointerup', (e) => { if (v.top && v.multi) { rs = null; return; } if (v.top && B && B.mode === 'poly' && B.onShape && d0 && e.button === 0 && Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) < 8) { const sh = B.shape || { pts: [], closed: false }; if (sh.closed) return; const m = toModel(e); if (!m) return;
-            const c = snapTo(m, sh.pts[sh.pts.length - 1]); const f = sh.pts[0];
-            if (sh.pts.length >= 3 && Math.hypot(c.p[0] - f[0], c.p[1] - f[1]) < (V.r || 1) * 0.025) B.onShape({ pts: sh.pts.slice(), closed: true }); else B.onShape({ pts: sh.pts.concat([c.p]), closed: false }); return; }
+        let rs = null, pd = null; /* pd: a point of the shape being dragged */
+        cv.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || v.top || !B || v.key[0] !== 'B' || e.buttons) return; const r = cv.getBoundingClientRect(), p = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), id = pickAt(e.clientX - r.left, e.clientY - r.top, r, 0); if (id !== B.hover || id !== null) hoverBody(id, e.clientX - r.left, e.clientY - r.top); });
+        cv.addEventListener('pointerleave', () => { if (B && v.top && B.mode === 'poly' && !pd && B.shape) { B.ghost = null; showPoly(); } if (B && B.hover !== null) hoverBody(null); });
+        cv.addEventListener('pointerdown', (e) => { d0 = [e.clientX, e.clientY, Date.now()]; if (v.top && v.nptr > 1) { if (rs) { rs = null; B.rect = B.rect0 || null; showRect(); draw(); } return; } if (v.top && B && B.mode === 'poly' && B.onShape && B.shape && e.button === 0) { const m = toModel(e), h = m && polyHit(m, e.pointerType !== 'mouse'); if (h) { pd = { i: h.i, edge: h.edge, moved: false, before: { pts: B.shape.pts.map((p) => p.slice()), closed: B.shape.closed } }; cv.style.cursor = 'grabbing'; } }
+          if (v.top && B && B.onRect && B.mode === 'rect' && e.button === 0) { const m = toModel(e); if (m) { rs = m; B.rect0 = B.rect ? B.rect.slice() : null; } } });
+        cv.addEventListener('pointermove', (e) => { if (pd && v.nptr > 1) { B.shape = pd.before; pd = null; showPoly(); return; }
+          if (pd) { if (!pd.moved && Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) < 4) return; const m = toModel(e); if (!m) return; if (!pd.moved) { pd.moved = true; const pts = B.shape.pts.map((p) => p.slice()); if (pd.edge !== undefined) { pts.splice(pd.edge + 1, 0, m); pd.i = pd.edge + 1; } B.shape = { pts, closed: B.shape.closed }; B.ptSel = pd.i; B.ghost = null; }
+            const n = B.shape.pts.length, pv = B.shape.pts[(pd.i + n - 1) % n]; B.shape.pts[pd.i] = [1e30, 1e30]; const s = snapTo(m, pd.i || B.shape.closed ? pv : null, e); B.shape.pts[pd.i] = s.p; showPoly(); return; }
+          if (v.top && B && B.mode === 'poly' && e.pointerType === 'mouse' && B.shape && !e.buttons) { const m = toModel(e), h = m && polyHit(m); cv.style.cursor = h ? (h.edge !== undefined ? 'copy' : 'grab') : 'crosshair'; B.ghost = null; if (h) { if (h.edge !== undefined) { const a = B.shape.pts[h.edge], b = B.shape.pts[(h.edge + 1) % B.shape.pts.length], dx = b[0] - a[0], dy = b[1] - a[1], t = ((m[0] - a[0]) * dx + (m[1] - a[1]) * dy) / (dx * dx + dy * dy || 1); B.ghost = [a[0] + t * dx, a[1] + t * dy]; } showPoly(); return; } if (B.shape.closed) { showPoly(); return; } }
+          if (v.top && B && B.mode === 'poly' && e.pointerType === 'mouse' && B.shape && !B.shape.closed) { const m = toModel(e); if (m) showPoly(snapTo(m, B.shape.pts[B.shape.pts.length - 1], e)); return; } if (!rs || !v.top || v.nptr > 1) return; const m = toModel(e); if (!m) return; B.rect = [Math.min(rs[0], m[0]), Math.min(rs[1], m[1]), Math.max(rs[0], m[0]), Math.max(rs[1], m[1])]; showRect(); draw(); });
+        cv.addEventListener('pointerup', (e) => { if (v.top && v.multi) { rs = null; pd = null; return; }
+          if (pd) { const q = pd, sh = B.shape; pd = null; cv.style.cursor = ''; if (q.moved) { B.onShape({ pts: sh.pts, closed: sh.closed }, q.i, q.before); return; } if (q.edge !== undefined) return; if (q.i === 0 && !sh.closed && sh.pts.length >= 3) { B.onShape({ pts: sh.pts.slice(), closed: true }, null, q.before); return; } B.onShape(sh, B.ptSel === q.i ? null : q.i, null); return; } if (v.top && B && B.mode === 'poly' && B.onShape && d0 && e.button === 0 && Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) < 8) { const sh = B.shape || { pts: [], closed: false }; if (sh.closed) return; const m = toModel(e); if (!m) return;
+            const c = snapTo(m, sh.pts[sh.pts.length - 1], e), l = sh.pts[sh.pts.length - 1], was = { pts: sh.pts.slice(), closed: false }; if (l && Math.hypot(c.p[0] - l[0], c.p[1] - l[1]) < pxU(2)) return;
+            B.onShape({ pts: sh.pts.concat([c.p]), closed: false }, null, was); return; }
           if (rs && v.top && B && B.onRect && B.rect) { const r = B.rect; rs = null; if (r[2] - r[0] > 0 && r[3] - r[1] > 0) B.onRect(r); } rs = null; });
         cv.addEventListener('pointerup', (e) => { if (v.top || !d0 || !B || !B.onPick || v.key[0] !== 'B' || e.button !== 0 || v.multi) return; const moved = Math.hypot(e.clientX - d0[0], e.clientY - d0[1]); d0 = null; if (moved > 6) return;
-          const r = cv.getBoundingClientRect(), p = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(p, v.cam);
-          const hit = rc.intersectObjects(B.meshes.map((m) => m.mesh).filter((o) => o.visible), false)[0]; B.onPick(hit ? hit.object.userData.id : null); }); }
+          const r = cv.getBoundingClientRect(); B.onPick(pickAt(e.clientX - r.left, e.clientY - r.top, r, e.pointerType === 'mouse' ? 8 : 16)); }); }
     }
-    B.onPick = onPick; B.onRect = opts.onRect || null; B.onShape = opts.onShape || null; B.mode = opts.mode || 'rect'; v.top = !!opts.top; if (!rectEq(B.rect, opts.rect)) { B.rect = opts.rect ? opts.rect.slice() : null; } B.shape = opts.shape || null; if (B.mode === 'poly') { B.rect = null; } showRect(); showPoly();
-    B.look = look; B.sel = selSet; B.strong = !!opts.strong; B.outline = !!opts.outline; B.names = opts.names || {}; B.base = B.base || {};
+    B.onPick = onPick; B.onRect = opts.onRect || null; B.onShape = opts.onShape || null; B.mode = opts.mode || 'rect'; v.top = !!opts.top; if (!rectEq(B.rect, opts.rect)) { B.rect = opts.rect ? opts.rect.slice() : null; } B.shape = opts.shape || null; B.ptSel = opts.ptSel === undefined ? null : opts.ptSel; B.noSnap = !!opts.noSnap; B.ghost = null; v.renderer.domElement.style.cursor = v.top && B.mode === 'poly' ? 'crosshair' : ''; if (B.mode === 'poly') { B.rect = null; } showRect(); showPoly();
+    B.look = look; B.sel = selSet; B.strong = !!opts.strong; B.outline = !!opts.outline; B.accent = opts.accent === undefined ? 0x1E62C0 : opts.accent; B.skip = new Set(opts.skip || []); B.names = opts.names || {}; B.base = B.base || {};
     B.meshes.forEach((m) => { if (B.base[m.id] === undefined) B.base[m.id] = m.mesh.position.z; });
     v.el = el; el.innerHTML = ''; if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; el.appendChild(v.renderer.domElement); if (!el.dataset.noz) el.appendChild(v.zb); V.fitRect = opts.fit || null;
     B.tag = document.createElement('div'); B.tag.className = 'btag'; B.tag.style.display = 'none'; el.appendChild(B.tag);
@@ -292,16 +313,16 @@
     applyLook(); if (B.hover !== null && B.hover !== undefined) hoverBody(B.hover);
   }
   /* colours, selection and hover for the bodies view */
-  function applyLook() { if (!B) return; const lift = (V.r || 1) * 0.02;
+  function applyLook() { if (!B) return; /* nothing moves on hover: a raised body would hide its neighbours and show a false height */
     B.meshes.forEach((m) => { const L = B.look[m.id] || {}, mat = m.mesh.material, on = B.sel.has(m.id), hv = B.hover === m.id;
       if (B.plan) { mat.color.set('#ffffff'); return; } mat.color.set(L.hex || '#f5f5f2'); const rt = L.tex === 'stone' && RELIEF ? RELIEF(m.id) : null; if (rt && m.rk !== rt) { m.rg && m.rg.dispose(); m.rg = new window.THREE.BufferGeometry(); m.rg.setAttribute('position', new window.THREE.BufferAttribute(rt, 3)); m.rg.setAttribute('uv', new window.THREE.BufferAttribute(new Float32Array(rt.length / 3 * 2), 2)); m.rg.setAttribute('wall', new window.THREE.BufferAttribute(new Float32Array(rt.length / 3), 1)); m.rk = rt; }
       if (!rt && m.rg) { m.rg.dispose(); m.rg = null; m.rk = null; } m.mesh.geometry = rt ? m.rg : m.g;
       const tx = L.tex && L.tex !== 'smooth' && L.tex !== 'stone' ? texCanvas(L.tex) : null, mp = tx ? tx.map : null, bp = tx ? tx.bump : null; if (mat.map !== mp || mat.bumpMap !== bp) { mat.map = mp; mat.bumpMap = bp; mat.bumpScale = tx ? tx.bs * 2.5 : 1; mat.needsUpdate = true; } if (mat.userData.WK) mat.userData.WK.value = tx && tx.walls ? 1 : 0;
-      if (B.outline) { const allSel = B.sel.size >= B.meshes.length, blue = hv || (on && !allSel); mat.emissive.set(hv ? 0x0d2a52 : 0x000000); if (m.edges) { m.edges.material.color.set(blue ? 0x1E62C0 : 0x1b2530); m.edges.material.opacity = hv ? 0.9 : blue ? 0.7 : allSel ? 0.3 : B.sel.size ? 0.14 : 0.3; } }
+      if (B.outline) { const allSel = B.sel.size >= B.meshes.length, blue = hv || (on && !allSel); mat.emissive.set(0x000000); if (hv) mat.color.multiplyScalar(0.92); if (m.edges) { m.edges.material.color.set(blue ? B.accent : 0x1b2530); m.edges.material.opacity = hv ? 0.9 : blue ? 0.7 : allSel ? 0.3 : B.sel.size ? 0.14 : 0.3; } }
       else { mat.emissive.set(hv ? 0x1d4f91 : on ? (B.strong ? 0x7a3000 : 0x2e1200) : 0x000000);
       if (m.edges) { m.edges.material.color.set(hv ? 0x1E62C0 : on ? 0xD35400 : 0x1b2530); m.edges.material.opacity = hv || on ? 1 : 0.35; } }
       m.mesh.visible = !L.hide; if (m.edges) m.edges.visible = !L.hide && (!rt || hv);
-      const z = (B.base[m.id] || 0) + (hv ? lift : 0); m.mesh.position.z = z; if (m.edges) m.edges.position.z = z; });
+      });
     draw(); }
   function hoverBody(id, px, py) { if (!B) return; B.hover = id === undefined ? null : id; applyLook();
     if (!B.tag) return; if (B.hover === null || !B.names[B.hover]) { B.tag.style.display = 'none'; return; }
@@ -309,5 +330,5 @@
     if (px === undefined) { B.tag.style.left = '50%'; B.tag.style.top = '8px'; B.tag.style.transform = 'translateX(-50%)'; }
     else { B.tag.style.transform = 'translate(-50%,-130%)'; B.tag.style.left = px + 'px'; B.tag.style.top = py + 'px'; } }
   window.addEventListener('resize', draw);
-  window.M3 = { load, mount, mountBodies, hoverBody, fitTop, zoomBy, setFz, fzSwatch, setRelief };
+  window.M3 = { load, mount, mountBodies, focusBody, hoverBody, fitTop, zoomBy, setFz, fzSwatch, setRelief };
 })();
