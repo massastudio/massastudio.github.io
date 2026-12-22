@@ -16,7 +16,8 @@ body.desk .wrap{display:none}
 #dk{display:none}
 body.desk #dk{display:grid;grid-template-rows:64px minmax(0,1fr);height:100vh;color:#1F1C1A;font-family:Heebo,system-ui,sans-serif;--m:clamp(24px,4.4vw,72px)}
 .dk-top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 var(--m);background:rgba(243,239,235,.82);-webkit-backdrop-filter:saturate(160%) blur(18px);backdrop-filter:saturate(160%) blur(18px);border-bottom:1px solid rgba(31,28,26,.08);position:relative;z-index:6}
-.dk-logo{justify-self:start;font:700 22px Heebo,sans-serif;background:none;border:0;color:inherit;cursor:pointer;padding:0}
+.dk-logo{justify-self:start;display:flex;align-items:center;font:700 18px Heebo,sans-serif;letter-spacing:.3px;background:none;border:0;color:inherit;cursor:pointer;padding:0}
+.dk-logo span{font-weight:300;opacity:.35;margin:0 10px}
 .dk-nav{display:flex;gap:4px}
 .dk-nav button,.dk-acc{font:inherit;font-size:14px;background:none;border:0;border-radius:980px;padding:7px 14px;color:#1F1C1A;cursor:pointer}
 .dk-nav button[aria-current="page"]{background:rgba(31,28,26,.07);font-weight:500}
@@ -159,7 +160,7 @@ function take(f){const inp=document.getElementById('fin');if(!inp||!f)return;
 
 function build(){const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
  root=document.createElement('div');root.id='dk';root.setAttribute('dir','rtl');
- root.innerHTML=`<input type="file" id="fin" hidden accept=".3dm,.skp,.rvt,.stl,.obj,.3mf"><header class="dk-top"><button class="dk-logo" data-tab="home" aria-label="מסה, לדף הבית">מסה</button>
+ root.innerHTML=`<input type="file" id="fin" hidden accept=".3dm,.skp,.rvt,.stl,.obj,.3mf"><header class="dk-top"><button class="dk-logo" data-tab="home" aria-label="מסה MASSA, לדף הבית">מסה<span aria-hidden="true">|</span>MASSA</button>
  <nav class="dk-nav" aria-label="ניווט ראשי"><button data-tab="home">בית</button><button data-tab="a_upload">הזמנה חדשה</button><button data-tab="b_lib">ספריית אתרים</button><button data-tab="orders">ההזמנות שלי</button></nav>
  <button class="dk-acc" data-dkacc="1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>כניסה</span></button></header>
  <main class="dk-main"><aside id="dkA" aria-label="שלבי ההזמנה"><button class="dkA-close" data-dkclose="1" aria-label="סגירה">✕</button></aside><section id="dkB" aria-label="המודל"></section><div class="dk-scrim" data-dkclose="1"></div></main>`;
