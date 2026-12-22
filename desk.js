@@ -76,6 +76,16 @@ body.desk #dk{display:grid;grid-template-rows:64px minmax(0,1fr);height:100vh;co
 .uh-dl b{color:#1F1C1A;font-weight:500}
 .uh-dl input{font:inherit;font-size:14px;color:#1F1C1A;border:1px solid #D9D2CB;border-radius:980px;padding:4px 12px;background:rgba(255,255,255,.7)}
 .uh .cta{display:flex;gap:22px;align-items:center;margin-bottom:22px}
+.us{position:absolute;top:0;left:var(--m);width:min(400px,32%);padding-top:clamp(40px,7.5vh,88px)}
+.us-h{font-size:14px;font-weight:500;color:#6E6761;margin:0 0 6px}
+.srow{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;width:100%;text-align:right;font:inherit;background:none;border:0;border-top:1px solid rgba(31,28,26,.12);padding:12px 2px;cursor:pointer;color:#1F1C1A}
+.srow:last-of-type{border-bottom:1px solid rgba(31,28,26,.12)}
+.srow b{font-size:16px;font-weight:500}.srow small{grid-column:1;font-size:13px;color:#6E6761}
+.srow .sa{grid-row:1/3;grid-column:2;color:#6E6761;font-size:15px}
+.srow .sp{grid-column:1;height:2px;background:rgba(31,28,26,.1);border-radius:1px;overflow:hidden;margin-top:4px}.srow .sp i{display:block;height:100%;background:#1F1C1A}
+.srow:hover b{text-decoration:underline;text-underline-offset:3px}
+.us-club{display:inline-block;margin-top:12px;font:inherit;font-size:14px;color:#6E6761;background:none;border:0;padding:0;cursor:pointer}
+.us-club:hover{color:#1F1C1A}
 .uh-card{background:rgba(251,249,247,.86);-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);border:1px solid rgba(31,28,26,.08);border-radius:18px;padding:16px}
 .uh-card .alist{margin:0}.uh-card .arow{background:#fff}
 .uh-club{display:flex;justify-content:space-between;align-items:center;width:100%;font:inherit;font-size:15px;color:#1F1C1A;background:none;border:0;border-top:1px solid #E6DFD8;padding:12px 2px 0;margin-top:6px;cursor:pointer}
@@ -164,12 +174,16 @@ function plateHTML(){const a=S.a;let st='';
  else if(a.file&&(a.up<100||a.parsing||!a.model))st=`<div class="plate-st" aria-live="polite"><div class="card"><b>${esc(a.file)}</b><div class="bar"><span style="width:${a.up<100?a.up:100}%"></span></div><span style="color:#6E6761">${a.up<100?'מעלים את הקובץ…':a.server?'הקובץ יעובד אצלנו':'קוראים את המודל…'}</span></div></div>`;
  return `<div class="plate">${PEI}${st||`<button class="plate-dz" data-dkpick="1"><b>גוררים לכאן את הקובץ</b><span>או לחיצה לבחירה מהמחשב</span><small>Rhino · SketchUp · Revit · STL · OBJ · 3MF</small></button>`}</div>`}
 
-function userPanel(){const f=window.__massaFirst?window.__massaFirst():'',dl=S.deadline,act=window.__massaActive?window.__massaActive():'';
+function userPanel(){const f=window.__massaFirst?window.__massaFirst():'',dl=S.deadline;
  const left=dl?Math.ceil((new Date(dl)-new Date(new Date().toDateString()))/864e5):null;
  return `<h1>שלום${f?', '+esc(f):''}</h1>
  <div class="uh-dl">${dl?`<span>ההגשה <b>${H.fmtD(dl)}</b>${left!=null&&left>=0?` · עוד ${left===0?'היום':left===1?'יום אחד':left+' ימים'}`:''}</span>`:'<span>תאריך הגשה</span>'}<input type="date" id="dl" aria-label="תאריך הגשה" value="${dl?String(dl).slice(0,10):''}"></div>
- <div class="cta"><button class="btn-o" data-tab="a_upload">הזמנה חדשה</button><button class="btn-u" data-tab="orders">ההזמנות שלי</button></div>
- <div class="uh-card">${act||'<p class="uh-empty">עוד אין הזמנות פעילות.</p>'}<button class="uh-club" data-go="path"><span>המועדון שלי</span><small>${S.points||0} נקודות למימוש ←</small></button></div>`}
+ <div class="cta"><button class="btn-o" data-tab="a_upload">הזמנה חדשה</button></div>`}
+const oname=o=>String(o.name||'').replace(/^מודל\s*·\s*/,'').replace(/\.(3dm|stl|obj|3mf|skp|rvt)$/i,'');
+function statusCol(){const L=window.__massaOrders?window.__massaOrders():[],line=window.__massaStLine||(()=>'');
+ const rows=L.map(o=>{const r=o.db||{},act=o.state==='active',pr=r.status==='printing'?Math.max(4,Math.min(99,r.print_progress||0)):null;
+  return `<button class="srow" ${act?`data-trackid="${o.id}"`:'data-tab="orders"'}><b>${esc(oname(o))}</b><span class="sa" aria-hidden="true">←</span><small>${esc(line(o))}${o.arr&&act?` · ${o.recv==='ship'?'יגיע':'מוכן'} ${H.fmt(o.arr)}`:''}</small>${pr!=null?`<span class="sp" aria-hidden="true"><i style="width:${pr}%"></i></span>`:''}</button>`}).join('');
+ return `<div class="us-h">${L.length?'הזמנות פעילות':'עוד אין הזמנות פעילות'}</div>${rows}<button class="us-club" data-go="path">המועדון שלי · ${S.points||0} נקודות למימוש</button>`}
 function userHome(){return `<section class="uhero"><h1>הזמנה חדשה</h1><p>גוררים קובץ למשטח, או בוחרים מהמחשב.</p>${plateHTML()}</section>`}
 
 const HOW=`<aside class="how" aria-label="איך זה עובד"><button class="dkA-close" style="display:block;margin:0 0 0 auto" data-dkclose="1" aria-label="סגירה">✕</button>
@@ -180,7 +194,7 @@ const HOW=`<aside class="how" aria-label="איך זה עובד"><button class="d
  </ol><button class="btn-o" data-dkauth="signup">הרשמה</button></aside>`;
 
 function heroHTML(user){const layers='<div class="hph" aria-hidden="true"></div><div class="hwf" aria-hidden="true"></div><div class="hnz" aria-hidden="true"></div>';
- if(user)return `<section class="h2" aria-label="האזור האישי">${layers}<div class="uh"></div></section>`;
+ if(user)return `<section class="h2" aria-label="האזור האישי">${layers}<div class="uh"></div><div class="us" aria-label="הזמנות פעילות"></div></section>`;
  return `<section class="h2" aria-label="מעלים קובץ, מקבלים מודל">${layers}<div class="htx"><h1>מעלים קובץ, מקבלים מודל</h1><p>הדפסת מודלים לסטודנטים לאדריכלות</p>
  <div class="cta"><button class="btn-o" data-dkauth="signup">הרשמה</button><button class="btn-u" data-dkhow="1">איך זה עובד</button></div></div></section>`}
 
@@ -243,7 +257,7 @@ function sync(){if(!on)return;const u=isUser();
  setInert();
  {const pr=A.querySelector('.prog');if(pr){const n=pr.children.length,k=pr.querySelectorAll('.on').length;pr.setAttribute('data-l','שלב '+k+' מתוך '+n)}}
  if(!u){if(heroBuilt!=='out'){vkey=null;B.innerHTML=heroHTML()+HOW;heroBuilt='out';runHero();setInert()}return}
- if(S.scr==='home'){root.dataset.mode='uhome';if(heroBuilt!=='in'){vkey=null;B.innerHTML=heroHTML(true);heroBuilt='in';runHero()}const p=B.querySelector('.uh');if(p)p.innerHTML=userPanel();return}
+ if(S.scr==='home'){root.dataset.mode='uhome';if(heroBuilt!=='in'){vkey=null;B.innerHTML=heroHTML(true);heroBuilt='in';runHero()}const p=B.querySelector('.uh');if(p)p.innerHTML=userPanel();const q=B.querySelector('.us');if(q)q.innerHTML=statusCol();return}
  heroBuilt=false;
  if(['orders','track','quote'].includes(S.scr)){vkey=null;B.innerHTML=orderPanel();return}
  syncB()}
