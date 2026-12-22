@@ -2,7 +2,8 @@
    מפה ומבנים: OpenFreeMap / OpenStreetMap. טופוגרפיה: AWS Terrain Tiles. חיפוש: Photon. */
 (function(){
 const H=window.MASSA_HOOK,G=window.MASSASite;if(!H||!G)return;
-const S=H.S,SC=H.SC,esc=H.esc,fmtN=n=>Math.round(n).toLocaleString('he-IL'),FLOOR=3.2;
+const S=H.S,SC=H.SC,esc=H.esc,fmtN=n=>Math.round(n).toLocaleString('he-IL'),FLOOR=3; /* גובה קומה ממוצע לפי מדיניות גובה המבנים של חיפה */
+const REG='https://www.over.org.il/api/buildings/floors/'; /* קומות לפי מגרש: גזטיר הנכסים של מפ״י, דרך גרסאות לעם */
 const TJ='https://tiles.openfreemap.org/planet',STYLE='https://tiles.openfreemap.org/styles/positron',DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/',GEO='https://photon.komoot.io/api/',ML='https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl',RTL='https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js';
 /* שמות אזורים, רק כדי לתת להזמנה שם כשגוררים את המפה */
 const PLACES=[['עיר תחתית',35.0003,32.8190],['ואדי סאליב',35.0036,32.8140],['הדר',34.9985,32.8085],['כרמל מרכזי',34.9862,32.8035],['נווה שאנן',35.0180,32.7880],['בת גלים',34.9790,32.8330],['הטכניון',35.0225,32.7770]];
@@ -21,7 +22,7 @@ const css=document.createElement('style');css.textContent=`
 .sfr b{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:10px;background:#1F1C1A;color:#fff;font:500 13px Heebo,sans-serif;border-radius:980px;padding:5px 13px;white-space:nowrap}
 .smsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#6E6761;font-size:15px;padding:24px;z-index:3}
 .smob{position:relative;height:330px;border-radius:14px;overflow:hidden;border:1px solid #E1DAD3;margin-bottom:12px}
-.sfind{position:relative;margin:14px 0 10px}.sfind input{width:100%;box-sizing:border-box;font:inherit;font-size:15px;border:1px solid #D9D2CB;border-radius:12px;padding:11px 14px;background:#fff;color:#1F1C1A}.sfind input:focus{outline:2px solid #1F1C1A;outline-offset:-1px}
+.sact{display:flex;align-items:center;gap:18px;margin-top:14px}.sok{font:inherit;font-size:14px;font-weight:500;border:0;border-radius:999px;background:#1F1C1A;color:#fff;padding:9px 18px;cursor:pointer}.sok:hover{background:#3A3531}.sfind{position:relative;margin:14px 0 10px}.sfind input{width:100%;box-sizing:border-box;font:inherit;font-size:15px;border:1px solid #D9D2CB;border-radius:12px;padding:11px 14px;background:#fff;color:#1F1C1A}.sfind input:focus{outline:2px solid #1F1C1A;outline-offset:-1px}
 .shits{position:absolute;inset-inline:0;top:calc(100% + 4px);background:#fff;border:1px solid #E1DAD3;border-radius:12px;box-shadow:0 14px 34px rgba(31,28,26,.14);z-index:9;overflow:hidden}.shits button{display:block;width:100%;text-align:start;font:inherit;font-size:14px;color:#1F1C1A;background:none;border:0;padding:10px 14px;cursor:pointer}.shits button:hover,.shits button:focus{background:#F3EFEB}.shits small{color:#6E6761}
 .sq{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:0 0 18px}.srow2{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid #E6DFD8}.srow2>span:first-child{color:#6E6761;font-size:14px}.sseg{display:flex;gap:16px}.sseg .lnk,.sq .lnk{padding:0;min-height:0}.sseg .on,.sq .on{font-weight:700;text-decoration-thickness:2px}
 .sres{font-size:16px;font-weight:500;margin:14px 0 0;line-height:1.5}.sres small{display:block;font-weight:400;font-size:13px;color:#6E6761}
@@ -74,6 +75,11 @@ function hits(){const b=document.getElementById('shits');if(!b)return;b.hidden=!
 const cache={};let tpl=null;
 async function tile(t){const k=t.join('/');if(cache[k])return cache[k];if(!tpl){const r=await fetch(TJ);if(!r.ok)throw new Error('tiles');tpl=(await r.json()).tiles[0]}
  const r=await fetch(tpl.replace('{z}',t[0]).replace('{x}',t[1]).replace('{y}',t[2]));if(r.status===404||r.status===204)return cache[k]={b:[],r:[]};if(!r.ok)throw new Error('tiles');let u=new Uint8Array(await r.arrayBuffer());if(u[0]===31&&u[1]===139)u=fflate.gunzipSync(u);return cache[k]=u.length?{b:G.readTile(u,'building'),r:G.readTile(u,'transportation',2)}:{b:[],r:[]}}
+const regC={};
+async function register(fr){const L=G.tilesFor(fr,hx()+30,15,hy()+30),R=await Promise.all(L.map(async t=>{const k=t.join('/');if(regC[k])return regC[k];const ac=new AbortController(),to=setTimeout(()=>ac.abort(),20000);try{const r=await fetch(REG+k+'.geojson',{signal:ac.signal,credentials:'omit'});if(!r.ok)throw new Error('register '+r.status);return regC[k]=(await r.json()).features||[]}finally{clearTimeout(to)}}));return [].concat(...R)}
+async function regLoad(){T.regErr=false;let f=[];try{f=await register(T.fr)}catch(e){console.warn(e);T.regErr=true}G.floors(T.B,f,T.fr);guess();recall()}
+/* מבנה בלי נתון מקבל בינתיים את החציון של המבנים הסמוכים, ותמיד מסומן לאימות */
+function guess(){const ok=T.B.filter(b=>['reg','osm'].includes(src0(b)));T.B.forEach(b=>{if(b.small){b.g=1;return}const n=ok.map(x=>[Math.hypot(x.c[0]-b.c[0],x.c[1]-b.c[1]),val0(x)]).filter(x=>x[0]<150).sort((x,y)=>x[0]-y[0]).slice(0,5).map(x=>x[1]).sort((x,y)=>x-y);b.g=n.length?n[n.length>>1]:3})}
 async function dem(fr){const z=13,L=G.tilesFor(fr,hx()*1.1+20,z,hy()*1.1+20),x0=Math.min(...L.map(t=>t[1])),x1=Math.max(...L.map(t=>t[1])),y0=Math.min(...L.map(t=>t[2])),y1=Math.max(...L.map(t=>t[2])),w=(x1-x0+1)*256,h=(y1-y0+1)*256,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});
  await Promise.all(L.map(t=>new Promise((ok,no)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>{g.drawImage(i,(t[1]-x0)*256,(t[2]-y0)*256);ok()};i.onerror=()=>no(new Error('dem'));i.src=DEM+t.join('/')+'.png'})));
  const d=g.getImageData(0,0,w,h).data,H_=new Float32Array(w*h);for(let i=0;i<H_.length;i++)H_[i]=Math.max(0,d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768);return G.heightGrid(H_,z,x0,y0,w,h)}
@@ -81,12 +87,22 @@ const tri=(o,h)=>THREE.ShapeUtils.triangulateShape(o.map(p=>new THREE.Vector2(p[
 async function load(){if(T.busy)return;T.busy='מביאים את המבנים…';T.err='';H.get('render')();
  try{const fr=G.frame(T.lng,T.lat,T.bearing),L=G.tilesFor(fr,hx(),14,hy()),raw=await Promise.all(L.map(t=>tile(t).then(f=>({t,f}))));
   T.B=G.buildings(raw.map(x=>({t:x.t,feats:x.f.b})),fr,hx(),T.scale,hy());T.R=G.roads(raw.map(x=>({t:x.t,feats:x.f.r})),fr);T.fr=fr;T.sel=null;
-  const k=T.B.filter(b=>b.known).map(b=>b.height/FLOOR).sort((a,b)=>a-b);T.floors=k.length>=3?Math.max(1,Math.round(k[k.length>>1])):3;T.guess=T.floors;
-  T.B.forEach(b=>{b.fl=null;b.off=false});T.hAt=null;T.demErr=false;
+  T.B.forEach(b=>{b.fl=null;b.off=false});T.busy='בודקים קומות ברישום הממשלתי…';H.get('render')();await regLoad();T.hAt=null;T.demErr=false;
   {T.busy='מביאים את הטופוגרפיה…';H.get('render')();try{T.hAt=await dem(fr)}catch(e){T.demErr=true;T.topo=false}}
   T.busy='';T.ver++;T.an=null;if(!T.B.length){T.err='אין כאן מבנים במפה. כדאי להזיז את המסגרת.';H.get('render')();return}
   H.go('b_model')}catch(e){console.error(e);T.busy='';T.err='המידע לא הגיע מהמפה. כדאי לבדוק את החיבור ולנסות שוב.';H.get('render')()}}
-const flOf=b=>b.fl!==null?b.fl:b.known?Math.max(1,Math.round(b.height/FLOOR)):T.floors,hOf=b=>b.fl!==null||!b.known?flOf(b)*FLOOR:b.height;
+/* מאיפה מספר הקומות. reg: רישום ממשלתי, מבנה עיקרי יחיד במגרש. osm: מפה. כל השאר דורש אימות */
+const osmF=b=>b.lv||Math.max(1,Math.round(b.height/FLOOR));
+function src0(b){const one=b.reg&&b.regN===1&&!b.small;if(one&&b.known&&Math.abs(osmF(b)-b.reg)>1)return 'diff';if(one)return 'reg';if(b.known)return 'osm';if(b.reg&&!b.small)return 'multi';return 'none'}
+function val0(b){const s=src0(b);return s==='osm'?osmF(b):s==='none'?b.g:b.reg}
+const srcOf=b=>b.fl!==null?'me':src0(b),flOf=b=>b.fl!==null?b.fl:val0(b),hOf=b=>srcOf(b)==='osm'&&!b.lv?b.height:flOf(b)*FLOOR,open_=b=>!b.off&&['diff','multi','none'].includes(srcOf(b)),opens=()=>T.B.filter(open_);
+const F=n=>n>1?n+' קומות':'קומה אחת';
+function why(b){const s=srcOf(b);return s==='me'?'אומת ידנית':s==='reg'?'לפי הרישום הממשלתי':s==='osm'?'לפי מפת OpenStreetMap':s==='diff'?`ברישום הממשלתי ${F(b.reg)}, ובמפה ${F(osmF(b))}`:s==='multi'?`במגרש יש כמה מבנים. לגבוה בהם ${F(b.reg)}`:b.small?'מבנה קטן, בלי נתון':'אין נתון. בינתיים כמו המבנים הסמוכים'}
+function next(from){const o=opens();if(!o.length){T.sel=null;return}const c=from?from.c:[0,0];T.sel=o.reduce((a,b)=>Math.hypot(b.c[0]-c[0],b.c[1]-c[1])<Math.hypot(a.c[0]-c[0],a.c[1]-c[1])?b:a).id}
+/* אישורים נשמרים לפי מקום, כדי ששינוי במסגרת או בקנה המידה לא ימחק אותם */
+const mem=[];function keep(b){const q=T.fr.from(b.c[0],b.c[1]);const i=mem.findIndex(m=>Math.hypot(m[0]-q[0],m[1]-q[1])<2e-6);if(i>=0)mem.splice(i,1);mem.push([q[0],q[1],b.fl])}
+function recall(){mem.forEach(m=>{const c=T.fr.to(m[0],m[1]),b=T.B.find(b=>G.inRing(c,b.o));if(b)b.fl=m[2]})}
+const street=b=>{const q=T.fr.from(b.c[0],b.c[1]);return 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint='+q[1].toFixed(6)+','+q[0].toFixed(6)};
 function build(){const key=[T.ver,T.topo,T.road].join();if(T.gk!==key){const c=Math.max(.8*T.scale/1000,Math.sqrt(T.w*T.h/160000));T.g=G.ground(T.fr,hx(),hy(),T.topo&&T.hAt?T.hAt:null,3*T.scale/1000,T.road?c:3*c,T.road?T.R:null,.6*T.scale/1000);T.gk=key;T.B.forEach(b=>b.k=null)}
  T.B.forEach(b=>{const k=hOf(b);if(b.k!==k){b.tris=G.block(b,k,T.g.at,tri);b.k=k}});return T.B.filter(b=>!b.off)}
 const join=L=>{const o=new Float32Array(L.reduce((s,t)=>s+t.length,0));let i=0;L.forEach(t=>{o.set(t,i);i+=t.length});return o};
@@ -99,7 +115,7 @@ const title=()=>`${T.name} 1:${T.scale}`;
 function use(){est();const m=model(),a=S.a,o=[];let n=1;m.layers.forEach((l,i)=>{o.push('o '+(i?'buildings':'ground'));const t=l.tris;for(let k=0;k<t.length;k+=3)o.push('v '+t[k].toFixed(2)+' '+t[k+1].toFixed(2)+' '+t[k+2].toFixed(2));for(let k=0;k<t.length/9;k++,n+=3)o.push('f '+n+' '+(n+1)+' '+(n+2))});
  const buf=new TextEncoder().encode('# (c) OpenStreetMap contributors, ODbL. metres\n'+o.join('\n'));a.cropK=(a.cropK||0)+1;m.cropK=a.cropK;const keep=a.site&&a.site.key===T.ver?a.look:null;
  Object.assign(a,{file:T.name+' · 1:'+T.scale,size:buf.length,kind:'אתר',up:100,err:null,buf:buf.buffer,src:new Blob([buf]),server:false,parsing:false,model:m,model0:m,sel:m.layers.map((_,i)=>i),crop:null,cl:undefined,cropUI:false,crect:null,cshape:null,an:T.an,float:null,anErr:false,checked:true,shown:true,fix:null,fixed:null,fixManual:false,scale:T.scale,scaleSet:true,layersF:false,delStack:[],csel:[],clean:false,resume:null,plotMode:'whole',shape:null,rect:null,alts:[],
-  site:{key:T.ver,file:T.name+' · 1:'+T.scale,name:T.name,lng:+T.lng.toFixed(6),lat:+T.lat.toFixed(6),bearing:+T.bearing.toFixed(1),scale:T.scale,w:T.w,h:T.h,parts:partsN(),topo:T.topo&&!!T.hAt,roads:T.road,buildings:build().length,guessed:T.B.filter(b=>!b.off&&!b.known&&b.fl===null).length,floors:T.floors}});
+  site:{key:T.ver,file:T.name+' · 1:'+T.scale,name:T.name,lng:+T.lng.toFixed(6),lat:+T.lat.toFixed(6),bearing:+T.bearing.toFixed(1),scale:T.scale,w:T.w,h:T.h,parts:partsN(),topo:T.topo&&!!T.hAt,roads:T.road,buildings:build().length,guessed:opens().length}});
  a.bkey=null;H.go('a_color')}
 
 /* ---------- מסכים ---------- */
@@ -112,23 +128,24 @@ SC.b_lib=()=>({prog:[1,6],title:'איפה האתר?',body:`<div class="sfind"><i
  <p class="sres" id="ssize">${sizeT()}<small>${partsT()}${partsN()>1?', לפי הקווים שבמסגרת':''}</small></p>
  ${T.err?`<div class="banner" role="alert" style="margin-top:14px">${T.err}</div>`:''}`,
  foot:`<button class="btn" data-sbuild="1" ${T.busy?'disabled':''}>${T.busy||(T.B&&T.B.length?'המשך למודל ←':'בניית המודל ←')}</button>`,side:['','','']});
-SC.b_model=()=>{if(!T.B)return SC.b_lib();const B=build(),e=est(),un=T.B.filter(b=>!b.off&&!b.known&&b.fl===null).length,off=T.B.filter(b=>b.off).length,s=T.sel!==null?T.B[T.sel]:null;
+SC.b_model=()=>{if(!T.B)return SC.b_lib();const B=build(),e=est(),un=opens().length,off=T.B.filter(b=>b.off).length,s=T.sel!==null?T.B[T.sel]:null;
  const step=(l,n,a)=>`<div class="sstep"><span><button class="r" data-${a}="-1" aria-label="קומה פחות" ${n<=1?'disabled':''}>−</button><b>${n>1?n+' קומות':'קומה אחת'}</b><button class="r" data-${a}="1" aria-label="קומה נוספת">+</button></span>${l}</div>`;
  return {prog:[2,6],title:title(),body:`<div class="smob mobonly" id="smod"></div>
  <p class="sres" style="margin-top:0">${fmtN(B.length)} מבנים${T.topo&&T.hAt?` · הפרש גובה ${fmtN(T.g.relief)} מ׳`:''}<small>${e.size.map(v=>cm(v/10)).join(' × ')} ס״מ · ${partsN()>1?partsN()+' חלקים':'חלק אחד'} · כ-${fmtN(e.grams)} גרם · כ-${e.hours} שעות</small></p>
- ${s?`<div class="scard" style="border-color:#1F1C1A"><b>המבנה שנבחר</b><p>${s.fl!==null?'הגובה נקבע ידנית':s.known?'הגובה מהמפה':'הגובה משוער'}</p>${step('<button class="lnk" data-soff="1">להסיר</button>',flOf(s),'sfl')}</div>`:`<p class="sub" style="margin:12px 0">לוחצים על מבנה כדי לשנות גובה או להסיר אותו.</p>`}
- ${un?`<div class="scard"><b>${un>1?`ל-${fmtN(un)} מבנים אין גובה במפה`:'למבנה אחד אין גובה במפה'}</b><p>מסומנים בכתום, ומקבלים בינתיים:</p>${step('',T.floors,'sall')}</div>`:''}
+ ${s?`<div class="scard" style="border-color:#1F1C1A"><b>${open_(s)?'כמה קומות יש כאן?':'המבנה שנבחר'}</b><p>${why(s)}</p>${step('<button class="lnk" data-soff="1">להסיר</button>',flOf(s),'sfl')}<div class="sact">${open_(s)?`<button class="sok" data-sok="1">אישור${un>1?' והבא':''}</button>`:un?'<button class="sok" data-schk="1">למבנה הבא</button>':''}<a class="lnk" href="${street(s)}" target="_blank" rel="noopener">לראות ברחוב ↗</a></div></div>`:`<p class="sub" style="margin:12px 0">לוחצים על מבנה כדי לראות מאיפה הגובה שלו, לשנות או להסיר.</p>`}
+ ${T.regErr?'<div class="banner" role="alert" style="margin:0 0 12px">הרישום הממשלתי לא ענה, ולכן חסרים נתוני קומות. <button class="lnk" data-sreg="1">לנסות שוב</button></div>':''}
+ ${un?s&&open_(s)?`<p class="sub" style="margin:0 0 12px">${un>1?`נשארו ${fmtN(un)} מבנים לאימות`:'זה המבנה האחרון לאימות'}</p>`:`<div class="scard"><b>${un>1?`ל-${fmtN(un)} מבנים אין מספר קומות ודאי`:'למבנה אחד אין מספר קומות ודאי'}</b><p>מסומנים בכתום. עוברים עליהם אחד אחד ומאשרים.</p><div class="sact"><button class="sok" data-schk="1">לאימות הקומות</button></div></div>`:`<p class="sub" style="margin:0 0 12px;color:#1E6B3F">✓ לכל המבנים יש מספר קומות ממקור או באישור ידני</p>`}
  ${off?`<p class="sub" style="margin:0 0 12px">${off>1?`הוסרו ${off} מבנים`:'הוסר מבנה אחד'} · <button class="lnk" data-sback="1">ביטול</button></p>`:''}
  ${T.hAt?`<button class="stog" data-stopo="1" aria-pressed="${T.topo}"><span>טופוגרפיה</span><i aria-hidden="true"></i></button>`:'<p class="sub">הטופוגרפיה לא נטענה, והקרקע שטוחה.</p>'}
  <button class="stog" data-sroad="1" aria-pressed="${T.road}"><span>רחובות</span><i aria-hidden="true"></i></button>
- <p class="ssrc">מידע פתוח מ-<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>${T.topo&&T.hAt?' ו-Terrain Tiles':''}. רוחב הרחובות והטופוגרפיה מקורבים.</p>`,
+ <p class="ssrc">מידע פתוח מ-<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>${T.topo&&T.hAt?' ו-Terrain Tiles':''}. מספר הקומות מ<a href="https://www.over.org.il" target="_blank" rel="noopener">גזטיר הנכסים של מפ״י, דרך גרסאות לעם</a>. גובה קומה 3 מ׳. רוחב הרחובות והטופוגרפיה מקורבים.</p>`,
  foot:`<button class="btn" data-suse="1">המשך לצבע וטקסטורה ←</button>`,side:['','','']}};
 function cap(){const c=document.querySelector('#dkB .dk-cap');if(!c||!['b_lib','b_model'].includes(S.scr))return;c.innerHTML=S.scr==='b_lib'?`<b>${esc(T.name)}</b>`:`<span>${fmtN(T.w)} × ${fmtN(T.h)} מ׳ במציאות</span>`}
 function after(){if(S.scr!=='b_lib'&&S.scr!=='b_model')return;if(S.scr==='b_model'&&!T.B)S.scr='b_lib';const st=window.__dkStage&&window.__dkStage();
  if(window.__massaUser&&!window.__massaUser())return;
  if(S.scr==='b_lib'){const box=st||document.getElementById('smap');mountMap(box);cap();return}
  const box=st||document.getElementById('smod');if(!box)return;if(mapEl&&mapEl.parentNode===box){mapEl.remove()}
- const B=[{id:'g',tris:T.g.tris}].concat(build().map(b=>({id:b.id,tris:b.tris}))),look={g:{hex:'#E9E4DE',tex:'smooth'}},names={};T.B.forEach(b=>{look[b.id]={hex:!b.known&&b.fl===null?'#F2A583':'#FBF9F6',tex:'smooth'};names[b.id]=flOf(b)>1?flOf(b)+' קומות':'קומה אחת'});
+ const B=[{id:'g',tris:T.g.tris}].concat(build().map(b=>({id:b.id,tris:b.tris}))),look={g:{hex:'#E9E4DE',tex:'smooth'}},names={};T.B.forEach(b=>{look[b.id]={hex:open_(b)?(T.sel===b.id?'#F26B38':'#F2A583'):'#FBF9F6',tex:'smooth'};names[b.id]=F(flOf(b))});
  try{M3.mountBodies(box,B,look,T.sel!==null?[T.sel]:[],id=>{T.sel=id==='g'||id===null||id===undefined?null:id;H.get('render')()},'site'+T.ek,{cell:20*T.scale/1000,outline:true,names,keep:'site'+T.ver,fitAll:true})}catch(e){console.error(e);box.innerHTML='<div class="smsg">התצוגה התלת-ממדית לא זמינה בדפדפן הזה</div>'}cap()}
 const r0=H.get('render');H.set('render',function(){r0();after()});
 
@@ -138,13 +155,15 @@ document.addEventListener('input',e=>{if(e.target.id==='sq')search(e.target.valu
 document.addEventListener('change',e=>{if(e.target.id==='sscl'){clearTimeout(st);setScale(e.target.value.trim())}});
 document.addEventListener('keydown',e=>{if(e.target.id==='sq'&&e.key==='Enter'&&Array.isArray(T.hits)&&T.hits[0]){e.preventDefault();pick(0)}});
 function pick(i){const h=T.hits[i];T.q=h.t;moveTo(h.c[0],h.c[1],h.t);H.get('render')()}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-shit],[data-sbuild],[data-smap],[data-sfl],[data-sall],[data-soff],[data-sback],[data-stopo],[data-sroad],[data-suse]');if(!t)return;const d=t.dataset,R=()=>H.get('render')();e.stopPropagation();
+document.addEventListener('click',e=>{const t=e.target.closest('[data-shit],[data-sbuild],[data-smap],[data-sfl],[data-schk],[data-sok],[data-sreg],[data-soff],[data-sback],[data-stopo],[data-sroad],[data-suse]');if(!t)return;const d=t.dataset,R=()=>H.get('render')();e.stopPropagation();
  if(d.shit)pick(+d.shit);
  else if(d.smap){mountMap(mapEl.parentNode)}
  else if(d.sbuild){T.B&&T.B.length?H.go('b_model'):load()}
- else if(d.sfl){const b=T.B[T.sel];b.fl=Math.max(1,Math.min(60,flOf(b)+ +d.sfl));R()}
- else if(d.sall){T.floors=Math.max(1,Math.min(40,T.floors+ +d.sall));R()}
- else if(d.soff){T.B[T.sel].off=true;T.sel=null;R()}
+ else if(d.sfl){const b=T.B[T.sel];b.fl=Math.max(1,Math.min(60,flOf(b)+ +d.sfl));keep(b);R()}
+ else if(d.schk){next(T.sel!==null?T.B[T.sel]:null);R()}
+ else if(d.sok){const b=T.B[T.sel];b.fl=flOf(b);keep(b);next(b);R()}
+ else if(d.sreg){t.textContent='בודקים…';regLoad().then(R)}
+ else if(d.soff){const b=T.B[T.sel],w=open_(b);b.off=true;if(w)next(b);else T.sel=null;R()}
  else if(d.sback){T.B.forEach(b=>b.off=false);R()}
  else if(d.stopo){T.topo=!T.topo;R()}
  else if(d.sroad){T.road=!T.road;R()}

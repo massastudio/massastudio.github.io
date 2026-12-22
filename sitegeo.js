@@ -39,6 +39,7 @@
   function width(r) { let w = 1e9; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1e-6) continue; const nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l; let m = 1e9, M = -1e9; r.forEach((p) => { const d = p[0] * nx + p[1] * ny; m = Math.min(m, d); M = Math.max(M, d); }); w = Math.min(w, M - m); } return w; }
 
   /* buildings in the frame. heights: OpenMapTiles writes 5 m when the map has neither a height nor a number of floors */
+  const LV = new Map(); for (let n = 1; n < 80; n++) LV.set(Math.ceil(n * 3.66 - 1e-9), n); /* OpenMapTiles writes ceil(floors * 3.66) when the map has only a number of floors */
   function buildings(tiles, fr, half, scale, hy) { hy = hy || half; const out = [], seen = new Set(), minW = 0.9 * scale / 1000;
     tiles.forEach(({ t: [z, tx, ty], feats }) => feats.forEach((f) => { const toL = (p) => fr.to(lngOf(tx + p[0], z), latOf(ty + p[1], z)); let outer = null; const polys = []; if (f.props.hide_3d) return; /* the outline of a building whose parts are mapped one by one: the parts are used */
       f.rings.forEach((r) => { const s = area(r); if (!s) return; if (outer === null) outer = Math.sign(s); if (Math.sign(s) === outer) polys.push({ o: r.map(toL), h: [] }); else if (polys.length) polys[polys.length - 1].h.push(r.map(toL)); });
@@ -46,8 +47,19 @@
       polys.forEach((p) => pieces(clip(p.o, half, hy), half, hy).forEach((pc) => { let o = tidy(pc, 0.05 * scale / 1000); if (o.length < 3) return; if (area(o) < 0) o.reverse(); const A = area(o); if (A < minW * minW * 1.5 || width(o) < minW) return; if (A < 0.98 * Math.abs(area(p.o)) && width(o) < 2.5 * scale / 1000) return; /* a sliver left at the frame border would snap off the print */
         const k = [Math.round(o[0][0] * 2), Math.round(o[0][1] * 2), Math.round(A), Math.round(H)].join(); if (seen.has(k)) return; seen.add(k);
         const h = p.h.map((q) => tidy(clip(q, half, hy), 0.05 * scale / 1000)).filter((q) => q.length > 2 && Math.abs(area(q)) > minW * minW && width(q) > minW * 0.8 && inRing(q[0], o)).map((q) => (area(q) > 0 ? q.reverse() : q));
-        out.push({ id: out.length, o, h, A, known: H > 0 && Math.abs(H - 5) > 0.01, height: H, base }); })); }));
+        out.push({ id: out.length, fid: f.id || null, full: Math.abs(area(p.o)), o, h, A, lv: LV.get(H) || 0, known: H > 0 && Math.abs(H - 5) > 0.01, height: H, base }); })); }));
     return out; }
+
+  /* official floor counts. the register knows a parcel, not a building: `f` is the tallest building of the parcel.
+     b.reg = that count, b.regN = how many main buildings share it, b.small = a shed or annexe next to a main building */
+  function floors(B, feats, fr) { const seen = new Set(), P = []; feats.forEach((f) => { const id = f.id || (f.properties && f.properties.id), n = f.properties && +f.properties.f; if (!f.geometry || !(n > 0 && n < 120) || seen.has(id)) return; seen.add(id);
+      const g = f.geometry, polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : []; const q = polys.map((p) => p.map((r) => r.map((c) => fr.to(c[0], c[1])))); if (!q.length) return; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; q.forEach((p) => p[0].forEach((c) => { x0 = Math.min(x0, c[0]); x1 = Math.max(x1, c[0]); y0 = Math.min(y0, c[1]); y1 = Math.max(y1, c[1]); })); P.push({ id, n, q, x0, y0, x1, y1 }); });
+    const inP = (c, p) => c[0] >= p.x0 && c[0] <= p.x1 && c[1] >= p.y0 && c[1] <= p.y1 && p.q.some((r) => inRing(c, r[0]) && !r.slice(1).some((h) => inRing(c, h))), by = new Map();
+    B.forEach((b) => { b.reg = 0; b.regN = 0; b.small = false; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; b.o.forEach((c) => { x0 = Math.min(x0, c[0]); x1 = Math.max(x1, c[0]); y0 = Math.min(y0, c[1]); y1 = Math.max(y1, c[1]); }); const s = []; for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const c = [x0 + (x1 - x0) * (i + 0.5) / 9, y0 + (y1 - y0) * (j + 0.5) / 9]; if (inRing(c, b.o) && !b.h.some((h) => inRing(c, h))) s.push(c); }
+      b.c = s.length ? s.reduce((a, c) => (Math.hypot(c[0] - (x0 + x1) / 2, c[1] - (y0 + y1) / 2) < Math.hypot(a[0] - (x0 + x1) / 2, a[1] - (y0 + y1) / 2) ? c : a)) : b.o[0]; if (!s.length) return;
+      let best = null, m = 0; P.forEach((p) => { if (p.x1 < x0 || p.x0 > x1 || p.y1 < y0 || p.y0 > y1) return; const k = s.filter((c) => inP(c, p)).length; if (k > m) { m = k; best = p; } }); if (best && m >= s.length / 2) { b.reg = best.n; if (!by.has(best)) by.set(best, []); by.get(best).push(b); } });
+    by.forEach((L) => { const A0 = Math.max(...L.map((b) => b.full)), main = (b) => b.full >= Math.min(0.4 * A0, A0) && (b.full >= 60 || A0 < 60), n = new Set(L.filter(main).map((b) => b.fid || 'b' + b.id)).size; L.forEach((b) => { b.regN = n; b.small = !main(b); }); });
+    return P.length; }
 
   /* ---- ground ---- */
   function heightGrid(px, z, x0, y0, w, h) { /* px: Float32 heights of w*h pixels, top-left at tile x0,y0 (256 px a tile) */
@@ -83,5 +95,5 @@
     [b.o].concat(hs).forEach((r) => r.forEach((a, i) => { const c = r[(i + 1) % r.length]; t.push(a[0], a[1], bot, c[0], c[1], bot, c[0], c[1], top, a[0], a[1], bot, c[0], c[1], top, a[0], a[1], top); }));
     return new Float32Array(t); }
 
-  const E = { tileX, tileY, lngOf, latOf, frame, tilesFor, readTile, buildings, roads, heightGrid, ground, block, area, inRing }; if (typeof module !== 'undefined' && module.exports) module.exports = E; else root.MASSASite = E;
+  const E = { tileX, tileY, lngOf, latOf, frame, tilesFor, readTile, buildings, floors, roads, heightGrid, ground, block, area, inRing }; if (typeof module !== 'undefined' && module.exports) module.exports = E; else root.MASSASite = E;
 })(typeof window !== 'undefined' ? window : this);

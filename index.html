@@ -472,7 +472,7 @@ function reviewRows(){const a=S.a,e=aEst(),B=aBodies(),cols=usedCols().map(c=>CK
  const rowsRest=()=>[['צבע וטקסטורה',`PLA מאט · ${cols.join(', ')}${tx.length?' · '+tx.join(', '):''}`,'a_color'],
   ['מגרש',a.plotMode==='extract'&&ri?`נשלף · ${a.keepExisting!==false?'מצב קיים':''}${(a.alts||[]).length?(a.keepExisting!==false?' + ':'')+a.alts.length+' '+(a.alts.length>1?'חלופות':'חלופה'):''}`:'כל המודל','a_preview'],
   ['קבלה',a.day?`${a.recv==='ship'?'משלוח עד':'איסוף ב'}${fmt(a.day)}${f&&f.urgent?' · דחוף':''}`:'לא נבחר','a_date']];
- if(isSite()){const t=a.site;return [['אתר',`${esc(t.name)} · ${fmtN(t.w)} × ${fmtN(t.h)} מ׳`,'b_lib'],['מודל',`1:${t.scale} · ${t.parts>1?t.parts+' חלקים':'חלק אחד'} · ${fmtN(t.buildings)} מבנים`,'b_model']].concat(rowsRest())}
+ if(isSite()){const t=a.site;return [['אתר',`${esc(t.name)} · ${fmtN(t.w)} × ${fmtN(t.h)} מ׳`,'b_lib'],['מודל',`1:${t.scale} · ${t.parts>1?t.parts+' חלקים':'חלק אחד'} · ${fmtN(t.buildings)} מבנים${t.guessed?` · ל-${fmtN(t.guessed)} הקומות לא אומתו`:''}`,'b_model']].concat(rowsRest())}
  return [['קובץ',`${esc(a.file||'')} · ${a.sel?a.sel.length:1} ${a.sel&&a.sel.length===1?'שכבה':'שכבות'}`,'a_layers'],
   ['קנה מידה',`${scaleTxt(a.scale)}${e?' · '+dims(e.size.map(v=>v/10),'ס״מ'):''} · ${parts} ${parts>1?'חלקים':'חלק'}`,'a_scale'],
   ...rowsRest()]}
@@ -1005,7 +1005,7 @@ document.addEventListener('focusin',e=>{const r=e.target.closest&&e.target.close
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="live.js?v=22"></script>
 <script src="desk.js?v=20"></script>
-<script src="sitegeo.js?v=2"></script>
-<script src="site.js?v=2"></script>
+<script src="sitegeo.js?v=3"></script>
+<script src="site.js?v=3"></script>
 </body>
 </html>
