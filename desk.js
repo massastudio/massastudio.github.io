@@ -71,7 +71,7 @@ body.desk #dk{display:grid;grid-template-rows:64px minmax(0,1fr);height:100vh;co
 .btn-o:hover{background:#E05A28}
 .btn-u{font:inherit;font-size:16px;font-weight:500;background:none;border:0;border-bottom:1px solid rgba(31,28,26,.35);color:#1F1C1A;cursor:pointer;padding:0 0 2px}
 .uh{position:absolute;top:0;right:0;bottom:0;width:min(460px,40%);padding:clamp(32px,6vh,72px) var(--m) 32px 0;display:flex;flex-direction:column;gap:10px;overflow:auto}
-.uh h1{font:700 clamp(40px,3.8vw,60px)/1.1 Heebo,sans-serif;color:#1F1C1A;margin:0;letter-spacing:-.5px}
+.uh h1{font:500 clamp(28px,2.4vw,36px)/1.2 Heebo,sans-serif;color:#1F1C1A;margin:0}
 .uh-dl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:17px;color:#6E6761;margin:4px 0 14px}
 .uh-dl b{color:#1F1C1A;font-weight:500}
 .uh-dl input{font:inherit;font-size:14px;color:#1F1C1A;border:1px solid #D9D2CB;border-radius:980px;padding:4px 12px;background:rgba(255,255,255,.7)}
@@ -81,11 +81,13 @@ body.desk #dk{display:grid;grid-template-rows:64px minmax(0,1fr);height:100vh;co
 .srow{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;width:100%;text-align:right;font:inherit;background:none;border:0;border-top:1px solid rgba(31,28,26,.12);padding:12px 2px;cursor:pointer;color:#1F1C1A}
 .srow:last-of-type{border-bottom:1px solid rgba(31,28,26,.12)}
 .srow b{font-size:16px;font-weight:500}.srow small{grid-column:1;font-size:13px;color:#6E6761}
-.srow .sa{grid-row:1/3;grid-column:2;color:#6E6761;font-size:15px}
+.srow .sa{grid-row:1/3;grid-column:2;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(31,28,26,.18);background:rgba(255,255,255,.6);color:#1F1C1A;font-size:14px;transition:background .2s,border-color .2s,transform .2s}
+.srow:hover .sa{background:#fff;border-color:#1F1C1A;transform:translateX(-3px)}
+.srow:focus-visible .sa{border-color:#1F1C1A}
 .srow .sp{grid-column:1;height:2px;background:rgba(31,28,26,.1);border-radius:1px;overflow:hidden;margin-top:4px}.srow .sp i{display:block;height:100%;background:#1F1C1A}
-.srow:hover b{text-decoration:underline;text-underline-offset:3px}
-.us-club{display:inline-block;margin-top:12px;font:inherit;font-size:14px;color:#6E6761;background:none;border:0;padding:0;cursor:pointer}
-.us-club:hover{color:#1F1C1A}
+.srow:hover{background:rgba(255,255,255,.35)}
+.us-club{display:inline-flex;align-items:center;gap:8px;margin-top:16px;font:inherit;font-size:14px;font-weight:500;color:#fff;background:#F26B38;border:0;border-radius:10px;padding:8px 14px;cursor:pointer}
+.us-club:hover{background:#E05A28}
 .uh-card{background:rgba(251,249,247,.86);-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);border:1px solid rgba(31,28,26,.08);border-radius:18px;padding:16px}
 .uh-card .alist{margin:0}.uh-card .arow{background:#fff}
 .uh-club{display:flex;justify-content:space-between;align-items:center;width:100%;font:inherit;font-size:15px;color:#1F1C1A;background:none;border:0;border-top:1px solid #E6DFD8;padding:12px 2px 0;margin-top:6px;cursor:pointer}
@@ -183,7 +185,7 @@ const oname=o=>String(o.name||'').replace(/^מודל\s*·\s*/,'').replace(/\.(3d
 function statusCol(){const L=window.__massaOrders?window.__massaOrders():[],line=window.__massaStLine||(()=>'');
  const rows=L.map(o=>{const r=o.db||{},act=o.state==='active',pr=r.status==='printing'?Math.max(4,Math.min(99,r.print_progress||0)):null;
   return `<button class="srow" ${act?`data-trackid="${o.id}"`:'data-tab="orders"'}><b>${esc(oname(o))}</b><span class="sa" aria-hidden="true">←</span><small>${esc(line(o))}${o.arr&&act?` · ${o.recv==='ship'?'יגיע':'מוכן'} ${H.fmt(o.arr)}`:''}</small>${pr!=null?`<span class="sp" aria-hidden="true"><i style="width:${pr}%"></i></span>`:''}</button>`}).join('');
- return `<div class="us-h">${L.length?'הזמנות פעילות':'עוד אין הזמנות פעילות'}</div>${rows}<button class="us-club" data-go="path">המועדון שלי · ${S.points||0} נקודות למימוש</button>`}
+ return `<div class="us-h">${L.length?'הזמנות פעילות':'עוד אין הזמנות פעילות'}</div>${rows}<button class="us-club" data-go="path">המועדון שלי · ${S.points||0} נקודות למימוש <span aria-hidden="true">←</span></button>`}
 function userHome(){return `<section class="uhero"><h1>הזמנה חדשה</h1><p>גוררים קובץ למשטח, או בוחרים מהמחשב.</p>${plateHTML()}</section>`}
 
 const HOW=`<aside class="how" aria-label="איך זה עובד"><button class="dkA-close" style="display:block;margin:0 0 0 auto" data-dkclose="1" aria-label="סגירה">✕</button>
