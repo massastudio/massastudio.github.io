@@ -48,6 +48,7 @@ body.desk #dk{display:grid;grid-template-rows:64px minmax(0,1fr);height:100vh;co
 #dkA .pp.on{background:#1F1C1A;border-color:#1F1C1A}
 #dkA .lnk{color:#1F1C1A}
 #dkA .prog{position:relative;padding-top:26px;padding-bottom:12px;background:#FBF9F7;z-index:2}
+#dkA .uperr{display:none}
 #dkA .prog::before{content:attr(data-l);position:absolute;top:2px;right:16px;font-size:13px;color:#6E6761}
 #dkA .prog span{height:3px}
 #dkA .opt{border:1px solid #E1DAD3;border-radius:14px;background:#fff;color:#1F1C1A}
@@ -193,7 +194,7 @@ const PEI=`<svg viewBox="0 0 300 312" aria-hidden="true"><defs>
 function plateHTML(){const a=S.a;let st='';
  if(a.err)st=`<div class="plate-st"><div class="card" role="alert"><b>${esc(a.err.t)}</b><span>${a.err.m}</span><button class="btn-u" data-dkpick="1">בחירת קובץ אחר</button></div></div>`;
  else if(a.file&&(a.up<100||a.parsing||!a.model))st=`<div class="plate-st" aria-live="polite"><div class="card"><b>${esc(a.file)}</b><div class="bar"><span style="width:${a.up<100?a.up:100}%"></span></div><span style="color:#6E6761">${a.up<100?'מעלים את הקובץ…':a.server?'הקובץ יעובד אצלנו':'קוראים את המודל…'}</span></div></div>`;
- return `<div class="plate">${PEI}${st||`<button class="plate-dz" data-dkpick="1"><b>גוררים לכאן את הקובץ</b><span>או לחיצה לבחירה מהמחשב</span><small>Rhino · SketchUp · Revit · STL · OBJ · 3MF</small></button>`}</div>`}
+ return `<div class="plate">${PEI}${st||`<button class="plate-dz" data-dkpick="1"><b>גוררים לכאן את הקובץ</b><span>או לחיצה לבחירה מהמחשב</span><small>Rhino · STL · OBJ · 3MF</small></button>`}</div>`}
 
 function userPanel(){const f=window.__massaFirst?window.__massaFirst():'',dl=S.deadline;
  const left=dl?Math.ceil((new Date(dl)-new Date(new Date().toDateString()))/864e5):null;
@@ -218,7 +219,7 @@ function userHome(){return `<section class="uhero"><h1>הזמנה חדשה</h1><
 
 const HOW=`<aside class="how" aria-label="איך זה עובד"><button class="dkA-close" style="display:block;margin:0 0 0 auto" data-dkclose="1" aria-label="סגירה">✕</button>
  <h2>איך זה עובד</h2><ol>
- <li><b>מעלים קובץ</b><span>Rhino, SketchUp ו-Revit כמו שהם, או STL, OBJ ו-3MF. רואים מיד את המודל על משטח ההדפסה, בוחרים קנה מידה ומקבלים הערכת מחיר.</span></li>
+ <li><b>מעלים קובץ</b><span>קובץ Rhino, STL, OBJ או 3MF. רואים מיד את המודל על משטח ההדפסה, בוחרים קנה מידה ומקבלים הערכת מחיר.</span></li>
  <li><b>מאשרים מחיר סופי</b><span>אנחנו מכינים את הקובץ להדפסה ושולחים מחיר סופי ומועד. משלמים בביט רק אחרי שמאשרים.</span></li>
  <li><b>אוספים את המודל</b><span>מדפיסים ב-Bambu Lab X2D, ב-PLA מאט. איסוף בטכניון, בניין סגו, או משלוח.</span></li>
  </ol><button class="btn-o" data-dkauth="signup">הרשמה</button></aside>`;
