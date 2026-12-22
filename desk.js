@@ -51,6 +51,8 @@ body.desk #dk{display:grid;grid-template-rows:64px minmax(0,1fr);height:100vh;co
 #dkA .opt{border:1px solid #E1DAD3;border-radius:14px;background:#fff;color:#1F1C1A}
 #dkA .opt.on{border-color:#1F1C1A;background:#fff;box-shadow:inset 0 0 0 1px #1F1C1A}
 #dkA [data-pc]{display:none}
+#dkA .upmob{display:none!important}
+#dkA .updesk{display:block}
 #dkA .bub-wrap{left:0;right:0;bottom:28px;flex-direction:row;justify-content:center;gap:14px}
 .dk-scrim{position:absolute;inset:0;background:rgba(31,28,26,.18);opacity:0;pointer-events:none;transition:opacity .3s;z-index:3}
 #dk[data-mode="hero"].auth .dk-scrim,#dk.how .dk-scrim{opacity:1;pointer-events:auto}
