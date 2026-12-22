@@ -149,7 +149,8 @@ body.desk #dk{display:grid;grid-template-rows:64px minmax(0,1fr);height:100vh;co
 #dkA .dlb{justify-content:flex-start}
 #dkA .bub-wrap{display:none}
 #dkA .pv,#dkA .pv + .sub{display:none!important}
-#dkA .steps,#dkA .meter{display:none}
+#dkA .steps,#dkA .meter,#dkA .mobonly{display:none}
+#dkv{direction:ltr}
 #dkA .screen{scrollbar-width:thin;scrollbar-color:#D9D2CB transparent}
 #dkA .fzt .btn{min-height:32px;padding:0 14px;font-size:13px}
 #dkA .btn[data-trackid]{background:transparent;color:#1F1C1A;border:1px solid #D9D2CB;min-height:38px;font-weight:500}
@@ -254,7 +255,8 @@ function wrapM3(){if(!window.M3||M3.__dk)return;M3.__dk=true;const m0=M3.mount,m
  M3.mountBodies=function(el){if(on&&el&&A&&A.contains(el)){screenMount=true;arguments[0]=stageEl()}return mb.apply(this,arguments)}}
 
 const LOOKSCR=['a_date','a_preview','a_pay'];
-function syncB(){const a=S.a;
+window.__dkStage=()=>on&&root&&isUser()?stageEl():null;
+function syncB(){const a=S.a;if(S.scr==='b_lib'||S.scr==='b_model'){stageEl();return}
  if(screenMount||(a.model&&A.querySelector('.pv'))){if(!B.querySelector('#dkv'))stageEl();vkey='screen';const c=B.querySelector('.dk-cap');if(c)c.innerHTML=capHTML();return}
  if(a.model&&!a.err&&window.M3){const f=UNIT(a.model),b=bb(a.model,a.sel);if(!b){vkey=null;B.innerHTML=`<div class="dk-stage">${plateHTML()}</div>`;return}
   const key=[a.file,a.scale,(a.sel||[]).join(','),a.model.layers.length].join('|');
@@ -285,7 +287,7 @@ function sync(){if(!on)return;const u=isUser();
  if(u!==wasUser){root.classList.remove('auth','how');heroBuilt=false;wasUser=u;
   if(u&&pendingTab){const t=pendingTab;pendingTab=null;setTimeout(()=>{S.hist=[];S.scr=t;H.get('render')()},0)}}
  root.dataset.mode=u?'work':'hero';
- const tab=S.scr.startsWith('a_')?'a_upload':S.scr.startsWith('b_')?'b_lib':S.scr;
+ const tab=S.scr.startsWith('a_')?(S.scr!=='a_upload'&&H.isSite&&H.isSite()?'b_lib':'a_upload'):S.scr.startsWith('b_')?'b_lib':S.scr;
  root.querySelectorAll('.dk-nav button').forEach(b=>b.setAttribute('aria-current',(u?b.dataset.tab===tab:b.dataset.tab==='home')?'page':'false'));
  root.querySelector('.dk-acc span').textContent=u?'החשבון שלי':'כניסה';
  setInert();

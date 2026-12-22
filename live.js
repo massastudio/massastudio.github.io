@@ -178,7 +178,7 @@ function specOf(){const a=S.a,e=aEst(),B=aBodies(),T=aTotals();
  const bodies=B.slice(0,600).map(b=>{const l=lk(b.id);return {name:b.name,layer:b.layerName||'',color:l.c,texture:l.t}});
  const rr=reviewRows().map(r=>[r[0],String(r[1]).replace(/<[^>]*>/g,'')]);
  return {kind:a.kind,file:a.file,scale:a.scale,mat:'PLA',finish:'מאט',summary:rr,bodies,bodies_total:B.length,
-  colors:usedCols(),textures:Object.keys(usedTex()),fuzzy:Object.fromEntries(Object.keys(usedTex()).filter(k=>k==='rough'||k==='concrete').map(k=>[k,Object.assign({rough:{th:0.1,pd:0.2,mode:'contour'},concrete:{th:0.25,pd:0.4,mode:'contour'}}[k],(a.fz||{})[k]||{})])),relief:usedTex().stone&&H.fzOf?{stone:{th:H.fzOf('stone').th,pd:H.fzOf('stone').pd}}:null,day:a.day,split:!!a.split,recv:a.recv||'pickup',ship_zone:a.recv==='ship'?(a.shipZone==='other'?'other':'haifa'):null,
+  colors:usedCols(),textures:Object.keys(usedTex()),fuzzy:Object.fromEntries(Object.keys(usedTex()).filter(k=>k==='rough'||k==='concrete').map(k=>[k,Object.assign({rough:{th:0.1,pd:0.2,mode:'contour'},concrete:{th:0.25,pd:0.4,mode:'contour'}}[k],(a.fz||{})[k]||{})])),site:H.isSite&&H.isSite()?a.site:null,relief:usedTex().stone&&H.fzOf?{stone:{th:H.fzOf('stone').th,pd:H.fzOf('stone').pd}}:null,day:a.day,split:!!a.split,recv:a.recv||'pickup',ship_zone:a.recv==='ship'?(a.shipZone==='other'?'other':'haifa'):null,
   fix:a.fix||null,fix_pieces:a.fixed?a.fixed.pieces:null,fix_manual:!!a.fixManual,layers:a.model&&a.sel?a.sel.map(i=>a.model.layers[i]&&a.model.layers[i].name):null,
   crop:a.cshape?{shape:a.cshape}:a.crect?{rect:a.crect}:null,deleted:(a.delStack||[]).length,
   plot:a.plotMode==='extract'?{keep_existing:a.keepExisting!==false,alts:(a.alts||[]).length,summary:(rr.find(r=>r[0]==='מגרש')||[])[1]||''}:null,
@@ -214,7 +214,7 @@ H.set('payA',async function(){const a=S.a,l=aLines(),tot=sum(l),urg=a.day&&rInfo
   const raw=new Uint8Array(a.buf||await a.src.arrayBuffer());const z=await gz(raw);
   if(z.byteLength>50*1024*1024){L.busy='';S.toast='הקובץ גדול מדי לשליחה גם אחרי דחיסה (מעל 50 מגה-בייט). כדאי לייצא רק את השכבות שמדפיסים';render();return}
   L.busy='שולחים את הקובץ…';render();
-  const ext=(a.file||'').split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'bin';
+  const isS=!!(H.isSite&&H.isSite()),ext=isS?'obj':(a.file||'').split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'')||'bin';
   const path=`${L.user.id}/${Date.now()}.${ext}.gz`;
   const up=await sb.storage.from('models').upload(path,z,{contentType:'application/gzip',upsert:false});
   if(up.error)throw up.error;
@@ -223,7 +223,7 @@ H.set('payA',async function(){const a=S.a,l=aLines(),tot=sum(l),urg=a.day&&rInfo
    if(ob&&ob.byteLength<=50*1024*1024){const pp=`${L.user.id}/${Date.now()}.print.3mf`,r2=await sb.storage.from('models').upload(pp,ob,{contentType:'application/octet-stream',upsert:false});if(!r2.error)printPath=pp}}catch(err){console.error(err)}
   L.busy='שומרים את ההזמנה…';render();
   const sp=specOf(),T=aTotals();
-  const {data:id,error}=await sb.rpc('create_order',{p:{name:`מודל · ${a.file}`,file_path:path,file_name:a.file,print_file_path:printPath,scale:a.scale,spec:sp,lines:l,price:tot,
+  const {data:id,error}=await sb.rpc('create_order',{p:{name:`${isS?'מודל סביבה':'מודל'} · ${a.file}`,file_path:path,file_name:isS?'site_1-'+a.scale+'.obj':a.file,print_file_path:printPath,scale:a.scale,spec:sp,lines:l,price:tot,
    redeem_points:a.redeem?S.points:0,earn_points:Math.round(tot*0.05),est_grams:Math.round(T.g),est_hours:T.h,parts:sp.est.parts,recv:a.recv||'pickup',
    ship_address:a.recv==='ship'?a.shipAddr.trim():null,due_date:a.day,urgent:!!urg}});
   if(error)throw error;

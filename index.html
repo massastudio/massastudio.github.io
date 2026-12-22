@@ -242,7 +242,7 @@ textarea{width:100%;font:inherit;border:1.5px solid #1B2530;border-radius:10px;p
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="engine.js?v=32"></script>
 <script src="relief.js?v=1"></script>
-<script src="app3d.js?v=38"></script>
+<script src="app3d.js?v=39"></script>
 <script>
 {
 const DL0='2026-12-17';
@@ -469,11 +469,13 @@ function plotOK(){const a=S.a;if(a.plotMode!=='extract')return true;if(!rectInfo
 const BIT_LINK='https://www.bitpay.co.il/app/me/EXAMPLE';
 function reviewRows(){const a=S.a,e=aEst(),B=aBodies(),cols=usedCols().map(c=>CK[c][1]),tx=Object.keys(usedTex()).map(t=>TX[t][0]),ri=rectInfo(),f=a.day?rInfo(a.day):null,P=e?cutPlan(a,a.scale):null;
  const parts=(P?P.parts:aParts().length)+aExtra().parts;
+ const rowsRest=()=>[['צבע וטקסטורה',`PLA מאט · ${cols.join(', ')}${tx.length?' · '+tx.join(', '):''}`,'a_color'],
+  ['מגרש',a.plotMode==='extract'&&ri?`נשלף · ${a.keepExisting!==false?'מצב קיים':''}${(a.alts||[]).length?(a.keepExisting!==false?' + ':'')+a.alts.length+' '+(a.alts.length>1?'חלופות':'חלופה'):''}`:'כל המודל','a_preview'],
+  ['קבלה',a.day?`${a.recv==='ship'?'משלוח עד':'איסוף ב'}${fmt(a.day)}${f&&f.urgent?' · דחוף':''}`:'לא נבחר','a_date']];
+ if(isSite()){const t=a.site;return [['אתר',`${esc(t.name)} · ${fmtN(t.mm*t.scale/1000)} × ${fmtN(t.mm*t.scale/1000)} מ׳`,'b_lib'],['מודל',`1:${t.scale} · ${fmtN(t.buildings)} מבנים${t.topo?' · טופוגרפיה':''}`,'b_model']].concat(rowsRest())}
  return [['קובץ',`${esc(a.file||'')} · ${a.sel?a.sel.length:1} ${a.sel&&a.sel.length===1?'שכבה':'שכבות'}`,'a_layers'],
   ['קנה מידה',`${scaleTxt(a.scale)}${e?' · '+dims(e.size.map(v=>v/10),'ס״מ'):''} · ${parts} ${parts>1?'חלקים':'חלק'}`,'a_scale'],
-  ['צבע וטקסטורה',`PLA מאט · ${cols.join(', ')}${tx.length?' · '+tx.join(', '):''}`,'a_color'],
-  ['מגרש',a.plotMode==='extract'&&ri?`נשלף · ${a.keepExisting!==false?'מצב קיים':''}${(a.alts||[]).length?(a.keepExisting!==false?' + ':'')+a.alts.length+' '+(a.alts.length>1?'חלופות':'חלופה'):''}`:'כל המודל','a_preview'],
-  ['קבלה',a.day?`${a.recv==='ship'?'משלוח עד':'איסוף ב'}${fmt(a.day)}${f&&f.urgent?' · דחוף':''}`:'לא נבחר','a_date']]}
+  ...rowsRest()]}
 function aPayHTML(){const a=S.a,l=aLines(),urg=a.day&&rInfo(a.day).urgent;
  let h=`${a.model?'<div class="pv" id="pvb" style="height:150px"></div>':''}<div class="rev">${reviewRows().map(r=>`<div class="rv"><span class="rk">${r[0]}</span><span class="rvv">${r[1]}</span><button class="lnk" data-review="${r[2]}" aria-label="שינוי ${r[0]}">שינוי</button></div>`).join('')}</div>`;
  h+=`<div class="lbl">מחיר</div>`+recHTML(l);
@@ -771,8 +773,10 @@ path:()=>{const i=stationIdx(S.path),nx=STATIONS[i+1],pr=nx?Math.round((S.path-S
 };
 const JUMPS=[['home','בית'],['a_upload','תהליך א\''],['b_lib','תהליך ב\''],['orders','ההזמנות שלי'],['path','המועדון'],['menu','תפריט']];
 const STW=['','גרוע','לא טוב','בסדר','טוב','מצוין'];
+/* מודל מספריית האתרים: אותו מסלול, בלי שלבי הקובץ */
+const isSite=()=>!!(S.a.site&&S.a.model&&S.a.file===S.a.site.file),PS={a_color:3,a_date:4,a_preview:5,a_pay:6};
 const PA={a_upload:1,a_layers:2,a_scale:3,a_check:4,a_color:5,a_date:6,a_preview:7,a_pay:8,a_bit:8};
-function render(){if(S.a.fixed&&(S.a.fixed.to!==S.a.model||S.a.fixed.scale!==S.a.scale||!S.a.fix))dropFix();window.__hideTip&&window.__hideTip();const _bd=document.querySelector('#screen .body'),_top=_bd&&S._lastScr===S.scr?_bd.scrollTop:0;const sc=SC[S.scr]();if(PA[S.scr]&&sc.prog)sc.prog=[PA[S.scr],8];if(S.a.fromReview&&PA[S.scr]&&PA[S.scr]<8&&sc.foot)sc.foot+=`<button class="btn sec" data-go="a_pay" style="margin-top:8px">חזרה לסיכום</button>`;if(S.scr==='a_pay')S.a.fromReview=false;document.getElementById('screen').innerHTML=shell(sc);{const bd=document.querySelector('#screen .body');if(bd&&_top)bd.scrollTop=_top;S._lastScr=S.scr}
+function render(){if(S.a.fixed&&(S.a.fixed.to!==S.a.model||S.a.fixed.scale!==S.a.scale||!S.a.fix))dropFix();window.__hideTip&&window.__hideTip();const _bd=document.querySelector('#screen .body'),_top=_bd&&S._lastScr===S.scr?_bd.scrollTop:0;const sc=SC[S.scr]();if(PA[S.scr]&&sc.prog)sc.prog=isSite()&&PS[S.scr]?[PS[S.scr],6]:[PA[S.scr],8];if(S.a.fromReview&&PA[S.scr]&&PA[S.scr]<8&&sc.foot)sc.foot+=`<button class="btn sec" data-go="a_pay" style="margin-top:8px">חזרה לסיכום</button>`;if(S.scr==='a_pay')S.a.fromReview=false;document.getElementById('screen').innerHTML=shell(sc);{const bd=document.querySelector('#screen .body');if(bd&&_top)bd.scrollTop=_top;S._lastScr=S.scr}
  document.getElementById('jumps').innerHTML=JUMPS.map(j=>`<button class="${S.scr===j[0]?'on':''}" data-jump="${j[0]}">${j[1]}</button>`).join('');
  const sd=sc.side||['','',''];document.getElementById('side').innerHTML=`<span class="tag">${S.scr.startsWith('a_')?'תהליך א׳ · העלאת קובץ':S.scr.startsWith('b_')?'תהליך ב׳ · ספריית אתרים':S.scr.startsWith('p_')?'הזמנה שנייה · מגרש שמור':'מסך'}</span><h3>${sd[0]}</h3><p>${sd[1]}</p><p class="req">${sd[2]}</p>`;
  clearInterval(S.timer);
@@ -976,7 +980,7 @@ document.addEventListener('input',e=>{const z=e.target.dataset&&e.target.dataset
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.fz){render();return}if(e.target.id==='dl'&&e.target.value){S.deadline=e.target.value;S.a.day=S.b.day=S.p.day=null;render()}});
 document.addEventListener('input',e=>{if(e.target.id==='q'){const v=e.target.value.trim(),hit=SITES.find(s=>s.includes(v));if(v&&hit&&hit!==S.b.site){S.b.site=hit;const box=document.getElementById('sites');if(box)box.innerHTML=SITES.map(x=>`<button class="chip ${S.b.site===x?'on':''}" data-site="${x}">${x}</button>`).join('')}}});
 /* חיבור לקובץ live.js (האתר האמיתי). באב-טיפוס אין לו השפעה */
-window.MASSA_HOOK={S,SC,TABOF,PR,CK,esc,fmt,fmtD,svg,leftTxt,daysLeft,add,TODAY,aLines,sum,aEst,cutPlan,aParts,aExtra,aBodies,lk,reviewRows,rInfo,usedCols,usedTex,aTotals,reliefOf,fzOf,mountLook,go,
+window.MASSA_HOOK={S,SC,TABOF,PR,CK,esc,fmt,fmtD,svg,leftTxt,daysLeft,add,TODAY,aLines,sum,aEst,cutPlan,aParts,aExtra,aBodies,lk,reviewRows,rInfo,usedCols,usedTex,aTotals,reliefOf,fzOf,mountLook,autoFix:()=>autoFix(),isSite,go,
  get:n=>({shell,render,payA,aPayHTML})[n],
  set(n,f){if(n==='shell')shell=f;else if(n==='render')render=f;else if(n==='payA')payA=f;else if(n==='aPayHTML')aPayHTML=f}};
 render();
@@ -999,7 +1003,9 @@ document.addEventListener('focusin',e=>{const r=e.target.closest&&e.target.close
 </script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="live.js?v=20"></script>
-<script src="desk.js?v=19"></script>
+<script src="live.js?v=21"></script>
+<script src="desk.js?v=20"></script>
+<script src="sitegeo.js?v=1"></script>
+<script src="site.js?v=1"></script>
 </body>
 </html>
