@@ -25,7 +25,7 @@
     scene.add(new THREE.HemisphereLight(0xffffff, 0xd2cbc4, 0.62));
     const dl = new THREE.DirectionalLight(0xfffaf4, 0.56); dl.position.set(1, 2, 1.5); scene.add(dl);
     const group = new THREE.Group(); group.rotation.x = -Math.PI / 2; scene.add(group);
-    V = { THREE, renderer, scene, cam, group, key: '', rx: -0.55, ry: 0.75, dist: 1, r: 1, ocam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 1e7), tx: 0, tz: 0, oz: 1, nptr: 0, multi: false };
+    V = { THREE, renderer, scene, cam, dl, group, key: '', rx: -0.55, ry: 0.75, dist: 1, r: 1, ocam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 1e7), tx: 0, tz: 0, oz: 1, nptr: 0, multi: false };
     const c = renderer.domElement; c.style.touchAction = 'none'; c.style.display = 'block'; c.style.width = '100%'; c.style.height = '100%';
     /* navigation like Rhino: right-drag rotates, Shift + right-drag pans, Ctrl + right-drag zooms, wheel zooms toward the cursor.
        left-drag also rotates (for touchpads); in the Top (plan) view rotation is off and the left button draws.
@@ -81,6 +81,7 @@
     const b = new THREE.Box3(lo, hi); return { c: b.getCenter(new THREE.Vector3()), s: b.getSize(new THREE.Vector3()) }; }
   let raf = 0; function drawSoon() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; draw(); }); }
   function draw() { if (!V || !V.el) return; const { cam, renderer, scene } = V, w = V.el.clientWidth || 300, h = V.el.clientHeight || 180;
+    { const la = V.ry - 0.35; V.dl.position.set(Math.sin(la) * 0.72, 0.72, Math.cos(la) * 0.72); } /* the light travels with the viewer, so no side of the model goes dark */
     renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
     const d = V.dist; if (V.top) { setCam(); renderer.render(scene, V.ocam); return; } else { cam.up.set(0, 1, 0); const T = V.tgt || new V.THREE.Vector3(); cam.position.set(T.x + Math.sin(V.ry) * Math.cos(V.rx) * d, T.y - Math.sin(V.rx) * d, T.z + Math.cos(V.ry) * Math.cos(V.rx) * d); } cam.near = Math.max(V.r * 1e-4, d * 0.002); cam.far = d * 50 + V.r * 20; cam.updateProjectionMatrix(); cam.lookAt(V.tgt || new V.THREE.Vector3()); renderer.render(scene, cam); }
 

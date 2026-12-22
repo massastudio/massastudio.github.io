@@ -103,7 +103,7 @@ SC.quote=()=>{const o=S.orders.find(x=>x.id===S.quoteId);if(!o)return {title:'ה
  ${d!=null&&d!==0?`<p class="sub">ההערכה בשליחה הייתה ${r.est_price} ₪. ${d>0?`המחיר הסופי גבוה ב-${d} ₪, כי הזמן והחומר האמיתיים בסלייסר היו גדולים מההערכה.`:`המחיר הסופי נמוך ב-${-d} ₪ מההערכה.`}</p>`:''}
  <div class="list"><div class="li"><span>${o.recv==='ship'?'יגיע עד':'מוכן לאיסוף'}</span><b>${fmt(r.ready_date)}</b></div>${r.act_hours?`<div class="li"><span>זמן הדפסה</span><b>כ-${Math.round(r.act_hours)} שעות</b></div>`:''}</div>
  ${r.staff_note?`<div class="box"><b>הערה מהצוות</b><div class="sub" style="margin:2px 0 0">${esc(r.staff_note)}</div></div>`:''}
- <div class="ptsb"><span class="ptsi" aria-hidden="true">★</span><span><b>תקבלי ${r.earn_points} נקודות</b> כשתקבלי את המודל</span></div>`,
+ <div class="ptsb"><span class="ptsi" aria-hidden="true">★</span><span><b>${r.earn_points} נקודות למועדון</b> אחרי קבלת המודל</span></div>`,
  foot:`<button class="btn" data-paybit="${o.id}">אישור ותשלום בביט · ${r.price} ₪</button><button class="lnk" data-cancelord="${o.id}" style="width:100%;margin-top:6px">לא מתאים לי, לבטל בלי עלות</button>`}};
 const _menu=SC.menu;
 SC.menu=()=>{const m=_menu();const p=L.prof||{};
@@ -168,8 +168,8 @@ function startHint(){const sc=document.getElementById('screen'),b=sc&&sc.querySe
 const _aPay=H.get('aPayHTML');
 H.set('aPayHTML',function(){let h=_aPay();
  h=h.replace('<div class="lbl">מחיר</div>','<div class="lbl">הערכת מחיר</div>').replace(/<span>סה"כ/,'<span>סה"כ משוער')
-  .replace(/<div class="banner ok">המחיר סופי ולא ישתנה אחרי ההדפסה<\/div>|<div class="banner" role="status">המחיר סופי, חוץ מהתיקון הידני[^<]*<\/div>/,'<div class="banner" role="status"><b>זו הערכה.</b> אחרי ששולחים, נכין את הקובץ להדפסה ונשלח מחיר סופי ומועד. משלמים רק אחרי אישור המחיר, ואפשר לבטל לפני כן בלי עלות.</div>')
-  .replace('אחרי האישור תקבלי קוד או קישור לתשלום','משלמים אחרי אישור המחיר הסופי').replace('<b>תקבלי ','<b>תקבלי כ-');if(S.a.recv==='ship')h+=`<div class="lbl">כתובת למשלוח</div><div class="field big"><input id="shipaddr" autocomplete="street-address" maxlength="200" placeholder="רחוב, מספר, עיר" value="${esc(S.a.shipAddr||'')}" aria-label="כתובת למשלוח" style="width:100%"></div>`;return h});
+  .replace(/<div class="banner ok">המחיר סופי ולא ישתנה אחרי ההדפסה<\/div>|<div class="banner" role="status">המחיר סופי, חוץ מהתיקון הידני[^<]*<\/div>/,'<p class="sub" role="status" style="margin:10px 0 14px;font-size:14px;line-height:1.55">אחרי בדיקת הקובץ נשלח מחיר סופי ומועד. משלמים רק אחרי אישור המחיר, ועד אז אפשר לבטל בלי עלות.</p>')
+  .replace(/<b>(\d+) נקודות למועדון/,'<b>כ-$1 נקודות למועדון');if(S.a.recv==='ship')h+=`<div class="lbl">כתובת למשלוח</div><div class="field big"><input id="shipaddr" autocomplete="street-address" maxlength="200" placeholder="רחוב, מספר, עיר" value="${esc(S.a.shipAddr||'')}" aria-label="כתובת למשלוח" style="width:100%"></div>`;return h});
 document.addEventListener('input',e=>{const id=e.target.id,g=L.login;if(id==='shipaddr')S.a.shipAddr=e.target.value;else if(id==='lgn')g.name=e.target.value;else if(id==='lgp')g.phone=e.target.value;else if(id==='lge')g.email=e.target.value});
 
 /* ---------- שליחת הזמנה אמיתית ---------- */
@@ -234,7 +234,7 @@ H.set('payA',async function(){const a=S.a,l=aLines(),tot=sum(l),urg=a.day&&rInfo
 
 /* ---------- פעולות ---------- */
 async function rpc(name,args,ok){L.busy='רגע…';render();const {data,error}=await sb.rpc(name,args);L.busy='';
- if(error){S.toast='הפעולה לא הצליחה. נסי שוב';render();return null}await loadOrders();await loadProfile();if(ok)ok(data);render();return data}
+ if(error){S.toast='הפעולה לא הצליחה. כדאי לנסות שוב';render();return null}await loadOrders();await loadProfile();if(ok)ok(data);render();return data}
 async function sendCode(){const g=L.login,em=g.email.trim().toLowerCase(),up=g.mode!=='signin';
  if(up&&g.name.trim().length<2){g.err='צריך לכתוב שם מלא';render();return}
  if(up&&!PHONE_RE.test(normPhone(g.phone))){g.err='צריך מספר טלפון תקין, למשל 050-1234567';render();return}
@@ -258,7 +258,7 @@ document.addEventListener('submit',async e=>{const f=e.target;
   if(!PHONE_RE.test(ph)){L.pf.err='צריך מספר טלפון תקין, למשל 050-1234567';render();return}
   const first=needProfile();L.pf.busy=true;L.pf.err='';render();
   const {error}=await sb.from('profiles').update({full_name:n,phone:ph}).eq('id',L.user.id);L.pf.busy=false;
-  if(error){L.pf.err='השמירה לא הצליחה. נסי שוב';render();return}
+  if(error){L.pf.err='השמירה לא הצליחה. כדאי לנסות שוב';render();return}
   L.pf.n=L.pf.p=null;await loadProfile();S.toast=first?'נשמר. אפשר להתחיל':'הפרופיל נשמר';if(first){S.hist=[];S.scr='home'}else{S.scr=S.hist.pop()||'menu'}render();return}
 },true);
 document.addEventListener('click',async e=>{const t=e.target.closest('button,[data-part]');if(!t)return;const ds=t.dataset;

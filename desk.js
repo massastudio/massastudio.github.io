@@ -251,6 +251,7 @@ function wrapM3(){if(!window.M3||M3.__dk)return;M3.__dk=true;const m0=M3.mount,m
   return m0.call(this,el,model,sel,ov)};
  M3.mountBodies=function(el){if(on&&el&&A&&A.contains(el)){screenMount=true;arguments[0]=stageEl()}return mb.apply(this,arguments)}}
 
+const LOOKSCR=['a_date','a_preview','a_pay'];
 function syncB(){const a=S.a;
  if(screenMount||(a.model&&A.querySelector('.pv'))){if(!B.querySelector('#dkv'))stageEl();vkey='screen';const c=B.querySelector('.dk-cap');if(c)c.innerHTML=capHTML();return}
  if(a.model&&!a.err&&window.M3){const f=UNIT(a.model),b=bb(a.model,a.sel);if(!b){vkey=null;B.innerHTML=`<div class="dk-stage">${plateHTML()}</div>`;return}
@@ -258,6 +259,7 @@ function syncB(){const a=S.a;
   const mm=[0,1,2].map(d=>(b.mx[d]-b.mn[d])*f/a.scale),fits=mm[0]<=256&&mm[1]<=256&&mm[2]<=256;
   const cap=`<b>${esc(a.file)}</b><span>1:${a.scale}</span><span>בהדפסה: ${mm.map(v=>(v/10).toFixed(1)).join(' × ')} ס״מ</span><span class="dk-fit ${fits?'ok':'no'}">${fits?'נכנס במשטח':'גדול מהמשטח, יחולק לחלקים'}</span>`;
   if(key===vkey){const c=B.querySelector('.dk-cap');if(c)c.innerHTML=cap;return}
+  if(LOOKSCR.includes(S.scr)&&H.mountLook){try{H.mountLook(stageEl());const c=B.querySelector('.dk-cap');if(c)c.innerHTML=cap;return}catch(e){console.error(e)}}
   vkey=key;B.innerHTML=`<div class="dk-stage"><div class="dk-view" id="dkv" role="img" aria-label="המודל על משטח ההדפסה"></div></div><div class="dk-cap">${cap}</div>`;
   const ov={f,seg:[],pts:[],key:'dk|'+key,bed:{w:256*a.scale,cx:(b.mn[0]+b.mx[0])/2*f,cy:(b.mn[1]+b.mx[1])/2*f,z:b.mn[2]*f}};
   try{M3.mount(document.getElementById('dkv'),a.model,a.sel,ov)}catch(e){B.querySelector('.dk-stage').innerHTML='<p>התצוגה התלת-ממדית לא זמינה בדפדפן הזה</p>'}
