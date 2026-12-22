@@ -8,7 +8,7 @@ const H=window.MASSA_HOOK,S=H.S,esc=H.esc,mq=matchMedia('(min-width:1100px)');
 const UNIT=m=>(window.MASSAEngine&&MASSAEngine.UNIT_MM[m.units])||1;
 const isUser=()=>!!(window.__massaUser&&window.__massaUser());
 const NEED='כדי להזמין ולראות הזמנות נכנסים לחשבון. כך כל ההזמנות נשמרות אצלך.';
-let on=false,root,A,B,phone,stage,vkey=null,heroBuilt=false,pendingTab=null,wasUser=null,screenMount=false;
+let calOpen=false,calM=null,on=false,root,A,B,phone,stage,vkey=null,heroBuilt=false,pendingTab=null,wasUser=null,screenMount=false;
 
 const css=`
 body.desk{background:#F3EFEB;margin:0;-webkit-font-smoothing:antialiased}
@@ -75,6 +75,24 @@ body.desk #dk{display:grid;grid-template-rows:64px minmax(0,1fr);height:100vh;co
 .uh-dl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:17px;color:#6E6761;margin:4px 0 14px}
 .uh-dl b{color:#1F1C1A;font-weight:500}
 .uh-dl input{font:inherit;font-size:14px;color:#1F1C1A;border:1px solid #D9D2CB;border-radius:980px;padding:4px 12px;background:rgba(255,255,255,.7)}
+.dlb{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:15px;color:#1F1C1A;background:rgba(255,255,255,.65);border:1px solid rgba(31,28,26,.15);border-radius:980px;padding:6px 14px;cursor:pointer}
+.dlb:hover{background:#fff;border-color:rgba(31,28,26,.35)}
+.uh-dlw{position:relative}
+.dkc{position:absolute;top:calc(100% + 8px);right:0;z-index:5;width:300px;background:#FBF9F7;border:1px solid rgba(31,28,26,.1);border-radius:16px;box-shadow:0 18px 40px rgba(31,28,26,.16);padding:14px;font-size:14px}
+.dkc-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.dkc-h b{font-weight:500;font-size:15px}
+.dkc-n{width:30px;height:30px;border-radius:50%;border:0;background:none;cursor:pointer;font-size:16px;color:#1F1C1A}
+.dkc-n:hover{background:rgba(31,28,26,.06)}.dkc-n:disabled{opacity:.25;cursor:default}
+.dkc-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.dkc-g .w{font-size:12px;color:#A39A92;padding:4px 0}
+.dkc-g button{height:36px;border:0;border-radius:50%;background:none;font:inherit;font-size:14px;color:#1F1C1A;cursor:pointer}
+.dkc-g button:hover:not(:disabled){background:rgba(31,28,26,.07)}
+.dkc-g button:disabled{color:#CFC7BF;cursor:default}
+.dkc-g button.t{box-shadow:inset 0 0 0 1px rgba(31,28,26,.3)}
+.dkc-g button.s{background:#1F1C1A;color:#fff}
+.dkc-f{display:flex;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid #E6DFD8}
+.dkc-f button{font:inherit;font-size:13px;color:#6E6761;background:none;border:0;cursor:pointer;padding:2px 0}
+.dkc-f button:hover{color:#1F1C1A}
 .uh .cta{display:flex;gap:22px;align-items:center;margin-bottom:22px}
 .us{position:absolute;top:0;left:var(--m);width:min(400px,32%);padding-top:clamp(40px,7.5vh,88px)}
 .us-h{font-size:14px;font-weight:500;color:#6E6761;margin:0 0 6px}
@@ -179,8 +197,17 @@ function plateHTML(){const a=S.a;let st='';
 function userPanel(){const f=window.__massaFirst?window.__massaFirst():'',dl=S.deadline;
  const left=dl?Math.ceil((new Date(dl)-new Date(new Date().toDateString()))/864e5):null;
  return `<h1>שלום${f?', '+esc(f):''}</h1>
- <div class="uh-dl">${dl?`<span>ההגשה <b>${H.fmtD(dl)}</b>${left!=null&&left>=0?` · עוד ${left===0?'היום':left===1?'יום אחד':left+' ימים'}`:''}</span>`:'<span>תאריך הגשה</span>'}<input type="date" id="dl" aria-label="תאריך הגשה" value="${dl?String(dl).slice(0,10):''}"></div>
+ <div class="uh-dl"><div class="uh-dlw"><button class="dlb" data-dkcal="1" aria-expanded="${calOpen}" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>${dl?`ההגשה ${new Date(dl).toLocaleDateString('he-IL',{weekday:'short',day:'numeric',month:'numeric'})}${left!=null&&left>=0?` · עוד ${left===0?'היום':left===1?'יום אחד':left+' ימים'}`:''}`:'תאריך הגשה'}</button>${calOpen?calHTML(dl):''}</div></div>
  <div class="cta"><button class="btn-o" data-tab="a_upload">הזמנה חדשה</button></div>`}
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function calHTML(dl){const today=new Date(new Date().toDateString()),sel=dl?ymd(new Date(dl)):'';if(!calM){const b=dl?new Date(dl):today;calM=new Date(b.getFullYear(),b.getMonth(),1)}
+ const y=calM.getFullYear(),m=calM.getMonth(),first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),cur=y===today.getFullYear()&&m===today.getMonth();
+ let g='';['א','ב','ג','ד','ה','ו','ש'].forEach(w=>g+=`<span class="w">${w}</span>`);for(let i=0;i<first;i++)g+='<span></span>';
+ for(let d=1;d<=n;d++){const dt=new Date(y,m,d),k=ymd(dt);g+=`<button data-dkday="${k}" class="${k===ymd(today)?'t':''}${k===sel?' s':''}" ${dt<today?'disabled':''} aria-label="${dt.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'})}">${d}</button>`}
+ return `<div class="dkc" role="dialog" aria-label="בחירת תאריך הגשה"><div class="dkc-h"><button class="dkc-n" data-dkmon="-1" ${cur?'disabled':''} aria-label="החודש הקודם">›</button><b>${calM.toLocaleDateString('he-IL',{month:'long',year:'numeric'})}</b><button class="dkc-n" data-dkmon="1" aria-label="החודש הבא">‹</button></div><div class="dkc-g">${g}</div>
+ <div class="dkc-f">${dl?'<button data-dkday="">הסרת התאריך</button>':'<span></span>'}<button data-dkcal="0">סגירה</button></div></div>`}
+function setDeadline(v){let i=document.getElementById('dl');if(!i){i=document.createElement('input');i.id='dl';i.type='hidden';root.appendChild(i)}
+ if(!v){S.deadline=null;S.a.day=null}i.value=v||'';i.dispatchEvent(new Event('change',{bubbles:true}));if(!v)H.get('render')()}
 const oname=o=>String(o.name||'').replace(/^מודל\s*·\s*/,'').replace(/\.(3dm|stl|obj|3mf|skp|rvt)$/i,'');
 function statusCol(){const L=window.__massaOrders?window.__massaOrders():[],line=window.__massaStLine||(()=>'');
  const rows=L.map(o=>{const r=o.db||{},act=o.state==='active',pr=r.status==='printing'?Math.max(4,Math.min(99,r.print_progress||0)):null;
@@ -279,15 +306,18 @@ function build(){const st=document.createElement('style');st.textContent=css;doc
  <button class="dk-acc" data-dkacc="1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>כניסה</span></button></header>
  <main class="dk-main"><aside id="dkA" aria-label="שלבי ההזמנה"><button class="dkA-close" data-dkclose="1" aria-label="סגירה">✕</button></aside><section id="dkB" aria-label="המודל"></section><div class="dk-scrim" data-dkclose="1"></div></main>`;
  document.body.prepend(root);A=root.querySelector('#dkA');B=root.querySelector('#dkB');phone=document.querySelector('.phone');stage=document.querySelector('.stage');
- root.addEventListener('click',e=>{const t=e.target.closest('[data-dkpick],[data-dkauth],[data-dkhow],[data-dkclose],[data-dkacc],[data-tab]');if(!t||!root.contains(t)||A.contains(t)&&!t.dataset.dkclose)return;const d=t.dataset,u=isUser();
+ root.addEventListener('click',e=>{if(calOpen&&!e.target.closest('.uh-dlw')){calOpen=false;H.get('render')()}const t=e.target.closest('[data-dkpick],[data-dkauth],[data-dkhow],[data-dkclose],[data-dkacc],[data-tab],[data-dkcal],[data-dkmon],[data-dkday]');if(!t||!root.contains(t)||A.contains(t)&&!t.dataset.dkclose)return;const d=t.dataset,u=isUser();
   if(d.dkpick!==undefined){e.preventDefault();e.stopPropagation();if(!u){openAuth('signup',NEED);return}const i=document.getElementById('fin');i.value='';i.click();return}
   if(d.dkauth){e.preventDefault();e.stopPropagation();openAuth(d.dkauth);return}
   if(d.dkhow){e.preventDefault();e.stopPropagation();root.classList.remove('auth');root.classList.add('how');setInert();return}
   if(d.dkclose){e.preventDefault();e.stopPropagation();closeAll();return}
+  if(d.dkcal!==undefined){e.preventDefault();e.stopPropagation();calOpen=d.dkcal!=='0'&&!calOpen?true:d.dkcal==='0'?false:!calOpen;if(calOpen)calM=null;H.get('render')();return}
+  if(d.dkmon){e.preventDefault();e.stopPropagation();calM=new Date(calM.getFullYear(),calM.getMonth()+(+d.dkmon),1);H.get('render')();return}
+  if(d.dkday!==undefined){e.preventDefault();e.stopPropagation();calOpen=false;setDeadline(d.dkday);return}
   if(d.dkacc){e.preventDefault();e.stopPropagation();if(!u){openAuth('signin');return}S.hist=[];S.scr='menu';H.get('render')();return}
   if(d.tab&&!u){e.preventDefault();e.stopPropagation();if(d.tab==='home'){closeAll();return}pendingTab=d.tab;openAuth('signin',NEED)}
  },true);
- addEventListener('keydown',e=>{if(on&&e.key==='Escape')closeAll()});
+ addEventListener('keydown',e=>{if(on&&e.key==='Escape'){if(calOpen){calOpen=false;H.get('render')();return}closeAll()}});
  let depth=0;const files=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('Files');
  addEventListener('dragenter',e=>{if(!on||!files(e))return;depth++;root.classList.add('drag')});
  addEventListener('dragleave',()=>{if(!on)return;depth=Math.max(0,depth-1);if(!depth)root.classList.remove('drag')});
