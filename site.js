@@ -4,10 +4,11 @@
 const H=window.MASSA_HOOK,G=window.MASSASite;if(!H||!G)return;
 const S=H.S,SC=H.SC,esc=H.esc,fmtN=n=>Math.round(n).toLocaleString('he-IL'),FLOOR=3.2;
 const TJ='https://tiles.openfreemap.org/planet',STYLE='https://tiles.openfreemap.org/styles/positron',DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/',GEO='https://photon.komoot.io/api/',ML='https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl',RTL='https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js';
+/* שמות אזורים, רק כדי לתת להזמנה שם כשגוררים את המפה */
 const PLACES=[['עיר תחתית',35.0003,32.8190],['ואדי סאליב',35.0036,32.8140],['הדר',34.9985,32.8085],['כרמל מרכזי',34.9862,32.8035],['נווה שאנן',35.0180,32.7880],['בת גלים',34.9790,32.8330],['הטכניון',35.0225,32.7770]];
 const BOX=[34.94,32.74,35.09,32.86];
-const T=S.site={lng:34.9985,lat:32.8085,bearing:0,scale:1000,mm:240,topo:true,name:'הדר',B:null,busy:'',err:'',sel:null,ver:0,floors:null,q:'',hits:null};
-const half=()=>T.mm*T.scale/2000,sizeM=()=>T.mm*T.scale/1000;
+const T=S.site={lng:34.9985,lat:32.8085,bearing:0,scale:1000,w:240,h:240,topo:true,road:true,name:'הדר',B:null,busy:'',err:'',sel:null,ver:0,floors:null,q:'',hits:null};
+const PLATE=240,MAXM=2500,MINM=30,hx=()=>T.w/2,hy=()=>T.h/2,mmOf=v=>v*1000/T.scale,cells=()=>[Math.max(1,Math.ceil(mmOf(T.w)/PLATE-1e-6)),Math.max(1,Math.ceil(mmOf(T.h)/PLATE-1e-6))],partsN=()=>cells()[0]*cells()[1],partsT=()=>partsN()>1?`יחולק ל-${partsN()} חלקים`:'מודפס בחלק אחד';
 const cm=v=>(Math.round(v*10)/10)+'';
 
 /* ---------- מפה ---------- */
@@ -15,11 +16,12 @@ let map=null,mapEl=null,frameEl=null,loading=null;
 function lib(){if(window.maplibregl)return Promise.resolve();if(loading)return loading;return loading=new Promise((ok,no)=>{const c=document.createElement('link');c.rel='stylesheet';c.href=ML+'.css';document.head.appendChild(c);const s=document.createElement('script');s.src=ML+'.js';s.onload=ok;s.onerror=()=>{loading=null;no(new Error('map'))};document.head.appendChild(s)})}
 const css=document.createElement('style');css.textContent=`
 .smap,.smap.maplibregl-map{position:absolute;inset:0;overflow:hidden;font-family:Heebo,sans-serif}.smap .maplibregl-ctrl-attrib{font-size:11px;background:rgba(251,249,247,.85)}.smap .maplibregl-ctrl-group{border-radius:12px;box-shadow:0 0 0 1px #E1DAD3}.smap .maplibregl-canvas{outline:0}
-.sfr{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;border:2px solid #F26B38;box-shadow:0 0 0 4000px rgba(243,239,235,.62);z-index:1}
+.sfr{position:absolute;left:50%;top:50%;pointer-events:none;outline:2px solid #F26B38;box-shadow:0 0 0 4000px rgba(243,239,235,.62);z-index:1}
+.sfr u{position:absolute;pointer-events:auto;touch-action:none;text-decoration:none}.sfr u::after{content:'';position:absolute;left:50%;top:50%;width:13px;height:13px;margin:-6.5px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #F26B38,0 2px 6px rgba(31,28,26,.25);transition:transform .15s}.sfr u:hover::after,.sfr u:focus-visible::after{transform:scale(1.3)}.sfr u:focus-visible{outline:0}.sfr u.h-n,.sfr u.h-s{left:14px;right:14px;height:26px;cursor:ns-resize}.sfr u.h-e,.sfr u.h-w{top:14px;bottom:14px;width:26px;cursor:ew-resize}.sfr u.h-n{top:-13px}.sfr u.h-s{bottom:-13px}.sfr u.h-e{right:-13px}.sfr u.h-w{left:-13px}.sfr u.h-ne,.sfr u.h-nw,.sfr u.h-se,.sfr u.h-sw{width:30px;height:30px}.sfr u.h-ne,.sfr u.h-sw{cursor:nesw-resize}.sfr u.h-nw,.sfr u.h-se{cursor:nwse-resize}.sfr u.h-ne{top:-15px;right:-15px}.sfr u.h-nw{top:-15px;left:-15px}.sfr u.h-se{bottom:-15px;right:-15px}.sfr u.h-sw{bottom:-15px;left:-15px}.sfr s{position:absolute;background:repeating-linear-gradient(var(--a),#F26B38 0 7px,transparent 7px 13px);opacity:.75}
 .sfr b{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:10px;background:#1F1C1A;color:#fff;font:500 13px Heebo,sans-serif;border-radius:980px;padding:5px 13px;white-space:nowrap}
 .smsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#6E6761;font-size:15px;padding:24px;z-index:3}
 .smob{position:relative;height:330px;border-radius:14px;overflow:hidden;border:1px solid #E1DAD3;margin-bottom:12px}
-.sfind{position:relative;margin:4px 0 10px}.sfind input{width:100%;box-sizing:border-box;font:inherit;font-size:15px;border:1px solid #D9D2CB;border-radius:12px;padding:11px 14px;background:#fff;color:#1F1C1A}.sfind input:focus{outline:2px solid #1F1C1A;outline-offset:-1px}
+.sfind{position:relative;margin:14px 0 10px}.sfind input{width:100%;box-sizing:border-box;font:inherit;font-size:15px;border:1px solid #D9D2CB;border-radius:12px;padding:11px 14px;background:#fff;color:#1F1C1A}.sfind input:focus{outline:2px solid #1F1C1A;outline-offset:-1px}
 .shits{position:absolute;inset-inline:0;top:calc(100% + 4px);background:#fff;border:1px solid #E1DAD3;border-radius:12px;box-shadow:0 14px 34px rgba(31,28,26,.14);z-index:9;overflow:hidden}.shits button{display:block;width:100%;text-align:start;font:inherit;font-size:14px;color:#1F1C1A;background:none;border:0;padding:10px 14px;cursor:pointer}.shits button:hover,.shits button:focus{background:#F3EFEB}.shits small{color:#6E6761}
 .sq{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin:0 0 18px}.srow2{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid #E6DFD8}.srow2>span:first-child{color:#6E6761;font-size:14px}.sseg{display:flex;gap:16px}.sseg .lnk,.sq .lnk{padding:0;min-height:0}.sseg .on,.sq .on{font-weight:700;text-decoration-thickness:2px}
 .sres{font-size:16px;font-weight:500;margin:14px 0 0;line-height:1.5}.sres small{display:block;font-weight:400;font-size:13px;color:#6E6761}
@@ -30,23 +32,35 @@ const css=document.createElement('style');css.textContent=`
 @media(prefers-reduced-motion:reduce){.stog i,.stog i::after{transition:none}}`;document.head.appendChild(css);
 
 const mpp=()=>{const c=map.getCenter();return 40075016.686*Math.cos(c.lat*Math.PI/180)/(512*Math.pow(2,map.getZoom()))};
-function fitZoom(anim){if(!map)return;const c=map.getContainer(),px=Math.min(c.clientWidth,c.clientHeight)*.66,z=Math.log2(40075016.686*Math.cos(T.lat*Math.PI/180)*px/(512*sizeM()));map[anim?'easeTo':'jumpTo']({center:[T.lng,T.lat],zoom:z,duration:450})}
-function drawFrame(){if(!map||!frameEl)return;const px=sizeM()/mpp();frameEl.style.width=frameEl.style.height=px+'px';frameEl.innerHTML=`<b dir="rtl">${fmtN(sizeM())} × ${fmtN(sizeM())} מ׳</b>`}
+function fitZoom(anim){if(!map)return;const c=map.getContainer(),k=Math.min(c.clientWidth*.7/T.w,c.clientHeight*.68/T.h),z=Math.log2(40075016.686*Math.cos(T.lat*Math.PI/180)*k/512);map[anim?'easeTo':'jumpTo']({center:[T.lng,T.lat],zoom:Math.min(19,z),duration:420})}
+let drag=null;
+function drawFrame(){if(!map||!frameEl)return;const m=mpp(),d=drag||{l:0,r:0,t:0,b:0},W=T.w/m,H_=T.h/m,L=-W/2+d.l,Rr=W/2+d.r,Tp=-H_/2+d.t,Bt=H_/2+d.b,w=Rr-L,h=Bt-Tp;frameEl.style.cssText=`margin:${Tp}px 0 0 ${L}px;width:${w}px;height:${h}px`;
+ const wm=w*m,hm=h*m,nx=Math.max(1,Math.ceil(mmOf(wm)/PLATE-1e-6)),ny=Math.max(1,Math.ceil(mmOf(hm)/PLATE-1e-6));let g='';for(let i=1;i<nx;i++)g+=`<s style="--a:0deg;left:${i/nx*100}%;top:0;bottom:0;width:1.5px"></s>`;for(let i=1;i<ny;i++)g+=`<s style="--a:90deg;top:${i/ny*100}%;left:0;right:0;height:1.5px"></s>`;
+ frameEl.querySelector('i').innerHTML=g;frameEl.querySelector('b').textContent=`${fmtN(wm)} × ${fmtN(hm)} מ׳`}
+function handles(){frameEl.innerHTML='<i></i>'+[['n','הגבול העליון'],['s','הגבול התחתון'],['e','הגבול הימני'],['w','הגבול השמאלי'],['ne','הפינה הימנית העליונה'],['nw','הפינה השמאלית העליונה'],['se','הפינה הימנית התחתונה'],['sw','הפינה השמאלית התחתונה']].map(h=>`<u class="h-${h[0]}" data-h="${h[0]}" tabindex="0" role="slider" aria-valuetext="" aria-label="${h[1]}. חיצים מזיזים אותו"></u>`).join('')+'<b dir="rtl"></b>';
+ const stop=e=>{e.stopPropagation()};['mousedown','touchstart','wheel','dblclick'].forEach(n=>frameEl.querySelectorAll('u').forEach(u=>u.addEventListener(n,n==='wheel'?()=>{}:stop,{passive:true})));
+ /* the border clicks onto whole plates, so a frame a hair too wide does not cost another part */
+ const lim=(k,dx,dy,snap)=>{const m=mpp(),d={l:0,r:0,t:0,b:0},cl=(v,cur)=>{let z=Math.max(MINM,Math.min(MAXM,cur+v*m));const P=PLATE*T.scale/1000,n=Math.round(z/P);if(snap&&n>=1&&n*P<=MAXM&&Math.abs(z-n*P)/m<8)z=n*P;return (z-cur)/m};if(k.includes('e'))d.r=cl(dx,T.w);if(k.includes('w'))d.l=-cl(-dx,T.w);if(k.includes('s'))d.b=cl(dy,T.h);if(k.includes('n'))d.t=-cl(-dy,T.h);return d};
+ const done=()=>{const d=drag,m=mpp();drag=null;if(!d||!(d.l||d.r||d.t||d.b)){drawFrame();return}const c=map.project(map.getCenter()),q=map.unproject([c.x+(d.l+d.r)/2,c.y+(d.t+d.b)/2]);const r1=(v,o,ch)=>ch?Math.floor(v*10+.01)/10:o;T.w=r1(T.w+(d.r-d.l)*m,T.w,d.l||d.r);T.h=r1(T.h+(d.b-d.t)*m,T.h,d.t||d.b);T.lng=q.lng;T.lat=q.lat;T.B=null;fitZoom(false);H.get('render')()};
+ frameEl.querySelectorAll('u').forEach(u=>{let s0=null;u.addEventListener('pointerdown',e=>{if(e.button)return;e.stopPropagation();e.preventDefault();s0=[e.clientX,e.clientY];u.setPointerCapture(e.pointerId)});
+  u.addEventListener('pointermove',e=>{if(!s0)return;e.stopPropagation();drag=lim(u.dataset.h,e.clientX-s0[0],e.clientY-s0[1],true);drawFrame()});
+  ['pointerup','pointercancel'].forEach(n=>u.addEventListener(n,e=>{if(!s0)return;s0=null;done()}));
+  u.addEventListener('keydown',e=>{const v={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!v)return;e.preventDefault();e.stopPropagation();const p=10/mpp(),k=u.dataset.h;drag=lim(k,v[0]*p,v[1]*p);done();const n=frameEl.querySelector(`[data-h=${k}]`);n&&n.focus()})})}
 function skin(){try{const st=map.getStyle();st.layers.forEach(l=>{if(l.type==='background')map.setPaintProperty(l.id,'background-color','#F6F3EF');if(l.type==='fill'&&/water/.test(l.id))map.setPaintProperty(l.id,'fill-color','#D5DFE3');if(l.type==='fill'&&/building/.test(l.id)){map.setPaintProperty(l.id,'fill-color','#D3CAC1');map.setPaintProperty(l.id,'fill-outline-color','#B9AEA4')}
   if(l.type==='symbol'&&l.layout&&l.layout['text-field']&&/name/.test(JSON.stringify(l.layout['text-field'])))map.setLayoutProperty(l.id,'text-field',['coalesce',['get','name:he'],['get','name'],''])})}catch(e){console.warn(e)}}
 function mountMap(box){if(!box)return;
  if(!mapEl){mapEl=document.createElement('div');mapEl.className='smap';mapEl.setAttribute('role','application');mapEl.setAttribute('aria-label','מפת חיפה. גוררים את המפה מתחת למסגרת')}
- if(mapEl.parentNode!==box){box.innerHTML='';box.appendChild(mapEl);if(map){map.resize();drawFrame()}}
+ if(mapEl.parentNode!==box){box.innerHTML='';box.appendChild(mapEl);if(map){map.resize();fitZoom();drawFrame()}}
  if(map||mapEl.dataset.wait)return;mapEl.dataset.wait='1';mapEl.innerHTML='<div class="smsg">טוענים את המפה…</div>';
  lib().then(()=>{mapEl.innerHTML='';try{if(maplibregl.getRTLTextPluginStatus&&maplibregl.getRTLTextPluginStatus()==='unavailable')maplibregl.setRTLTextPlugin(RTL,true).catch(()=>{})}catch(_){}
   map=new maplibregl.Map({container:mapEl,style:STYLE,center:[T.lng,T.lat],zoom:15,bearing:T.bearing,minZoom:11.5,maxZoom:19,maxBounds:[[BOX[0]-.12,BOX[1]-.1],[BOX[2]+.12,BOX[3]+.1]],pitchWithRotate:false,touchPitch:false,maxPitch:0,attributionControl:false});
   map.addControl(new maplibregl.AttributionControl({compact:false}),'bottom-left');map.addControl(new maplibregl.NavigationControl({visualizePitch:false}),'top-left');
-  frameEl=document.createElement('div');frameEl.className='sfr';map.getCanvasContainer().appendChild(frameEl);map.resize();fitZoom();drawFrame();
-  map.on('style.load',skin);map.on('move',drawFrame);map.on('resize',drawFrame);
+  frameEl=document.createElement('div');frameEl.className='sfr';handles();map.getCanvasContainer().appendChild(frameEl);map.resize();fitZoom();drawFrame();
+  map.on('style.load',skin);map.on('move',drawFrame);map.on('resize',()=>{fitZoom();drawFrame()});
   map.on('moveend',e=>{const c=map.getCenter();const mv=Math.hypot(c.lng-T.lng,c.lat-T.lat)>1e-7||Math.abs(map.getBearing()-T.bearing)>.01;T.lng=c.lng;T.lat=c.lat;T.bearing=map.getBearing();if(mv){T.B=null;if(e.originalEvent){T.name=near();T.q='';const i=document.getElementById('sq');if(i&&document.activeElement!==i)i.value=''}line()}});
   delete mapEl.dataset.wait}).catch(()=>{delete mapEl.dataset.wait;mapEl.innerHTML='<div class="smsg"><span>המפה לא נטענה.<br><button class="lnk" data-smap="1">לנסות שוב</button></span></div>'})}
 function near(){let b=null,d=.0075;PLACES.forEach(p=>{const q=Math.hypot((p[1]-T.lng)*.84,p[2]-T.lat);if(q<d){d=q;b=p[0]}});return b||'חיפה'}
-function line(){const e=document.getElementById('sname');if(e)e.textContent=T.name;document.querySelectorAll('[data-splace]').forEach(b=>b.classList.toggle('on',b.textContent===T.name));cap()}
+function line(){cap()}
 function moveTo(lng,lat,name){T.lng=lng;T.lat=lat;T.name=name;T.B=null;T.hits=null;if(map){fitZoom(true)}}
 
 /* ---------- חיפוש כתובת ---------- */
@@ -59,54 +73,57 @@ function hits(){const b=document.getElementById('shits');if(!b)return;b.hidden=!
 /* ---------- בניית המודל ---------- */
 const cache={};let tpl=null;
 async function tile(t){const k=t.join('/');if(cache[k])return cache[k];if(!tpl){const r=await fetch(TJ);if(!r.ok)throw new Error('tiles');tpl=(await r.json()).tiles[0]}
- const r=await fetch(tpl.replace('{z}',t[0]).replace('{x}',t[1]).replace('{y}',t[2]));if(r.status===404||r.status===204)return cache[k]=[];if(!r.ok)throw new Error('tiles');let u=new Uint8Array(await r.arrayBuffer());if(u[0]===31&&u[1]===139)u=fflate.gunzipSync(u);return cache[k]=u.length?G.readTile(u,'building'):[]}
-async function dem(fr){const z=13,L=G.tilesFor(fr,half()*1.15,z),x0=Math.min(...L.map(t=>t[1])),x1=Math.max(...L.map(t=>t[1])),y0=Math.min(...L.map(t=>t[2])),y1=Math.max(...L.map(t=>t[2])),w=(x1-x0+1)*256,h=(y1-y0+1)*256,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});
+ const r=await fetch(tpl.replace('{z}',t[0]).replace('{x}',t[1]).replace('{y}',t[2]));if(r.status===404||r.status===204)return cache[k]={b:[],r:[]};if(!r.ok)throw new Error('tiles');let u=new Uint8Array(await r.arrayBuffer());if(u[0]===31&&u[1]===139)u=fflate.gunzipSync(u);return cache[k]=u.length?{b:G.readTile(u,'building'),r:G.readTile(u,'transportation',2)}:{b:[],r:[]}}
+async function dem(fr){const z=13,L=G.tilesFor(fr,hx()*1.1+20,z,hy()*1.1+20),x0=Math.min(...L.map(t=>t[1])),x1=Math.max(...L.map(t=>t[1])),y0=Math.min(...L.map(t=>t[2])),y1=Math.max(...L.map(t=>t[2])),w=(x1-x0+1)*256,h=(y1-y0+1)*256,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',{willReadFrequently:true});
  await Promise.all(L.map(t=>new Promise((ok,no)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>{g.drawImage(i,(t[1]-x0)*256,(t[2]-y0)*256);ok()};i.onerror=()=>no(new Error('dem'));i.src=DEM+t.join('/')+'.png'})));
  const d=g.getImageData(0,0,w,h).data,H_=new Float32Array(w*h);for(let i=0;i<H_.length;i++)H_[i]=Math.max(0,d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768);return G.heightGrid(H_,z,x0,y0,w,h)}
 const tri=(o,h)=>THREE.ShapeUtils.triangulateShape(o.map(p=>new THREE.Vector2(p[0],p[1])),h.map(r=>r.map(p=>new THREE.Vector2(p[0],p[1]))));
 async function load(){if(T.busy)return;T.busy='מביאים את המבנים…';T.err='';H.get('render')();
- try{const fr=G.frame(T.lng,T.lat,T.bearing),L=G.tilesFor(fr,half(),14),feats=await Promise.all(L.map(t=>tile(t).then(f=>({t,feats:f}))));
-  T.B=G.buildings(feats,fr,half(),T.scale);T.fr=fr;T.sel=null;
+ try{const fr=G.frame(T.lng,T.lat,T.bearing),L=G.tilesFor(fr,hx(),14,hy()),raw=await Promise.all(L.map(t=>tile(t).then(f=>({t,f}))));
+  T.B=G.buildings(raw.map(x=>({t:x.t,feats:x.f.b})),fr,hx(),T.scale,hy());T.R=G.roads(raw.map(x=>({t:x.t,feats:x.f.r})),fr);T.fr=fr;T.sel=null;
   const k=T.B.filter(b=>b.known).map(b=>b.height/FLOOR).sort((a,b)=>a-b);T.floors=k.length>=3?Math.max(1,Math.round(k[k.length>>1])):3;T.guess=T.floors;
   T.B.forEach(b=>{b.fl=null;b.off=false});T.hAt=null;T.demErr=false;
-  if(T.topo||true){T.busy='מביאים את הטופוגרפיה…';H.get('render')();try{T.hAt=await dem(fr)}catch(e){T.demErr=true;T.topo=false}}
+  {T.busy='מביאים את הטופוגרפיה…';H.get('render')();try{T.hAt=await dem(fr)}catch(e){T.demErr=true;T.topo=false}}
   T.busy='';T.ver++;T.an=null;if(!T.B.length){T.err='אין כאן מבנים במפה. כדאי להזיז את המסגרת.';H.get('render')();return}
   H.go('b_model')}catch(e){console.error(e);T.busy='';T.err='המידע לא הגיע מהמפה. כדאי לבדוק את החיבור ולנסות שוב.';H.get('render')()}}
 const flOf=b=>b.fl!==null?b.fl:b.known?Math.max(1,Math.round(b.height/FLOOR)):T.floors,hOf=b=>b.fl!==null||!b.known?flOf(b)*FLOOR:b.height;
-function build(){const key=[T.ver,T.topo].join();if(T.gk!==key){T.g=G.ground(T.fr,half(),T.topo&&T.hAt?T.hAt:null,3*T.scale/1000);T.gk=key;T.B.forEach(b=>b.k=null)}
+function build(){const key=[T.ver,T.topo,T.road].join();if(T.gk!==key){const c=Math.max(.8*T.scale/1000,Math.sqrt(T.w*T.h/160000));T.g=G.ground(T.fr,hx(),hy(),T.topo&&T.hAt?T.hAt:null,3*T.scale/1000,T.road?c:3*c,T.road?T.R:null,.6*T.scale/1000);T.gk=key;T.B.forEach(b=>b.k=null)}
  T.B.forEach(b=>{const k=hOf(b);if(b.k!==k){b.tris=G.block(b,k,T.g.at,tri);b.k=k}});return T.B.filter(b=>!b.off)}
 const join=L=>{const o=new Float32Array(L.reduce((s,t)=>s+t.length,0));let i=0;L.forEach(t=>{o.set(t,i);i+=t.length});return o};
-function model(){const B=build(),vol=t=>{let v=0;for(let i=0;i<t.length;i+=9)v+=(t[i]*(t[i+4]*t[i+8]-t[i+5]*t[i+7])-t[i+1]*(t[i+3]*t[i+8]-t[i+5]*t[i+6])+t[i+2]*(t[i+3]*t[i+7]-t[i+4]*t[i+6]))/6;return Math.abs(v)};
- const L=[['קרקע',T.g.tris],['מבנים',join(B.map(b=>b.tris))]].filter(x=>x[1].length).map(([name,tris])=>({name,tris,vol:vol(tris),objects:name==='מבנים'?B.length:1,visible:true}));return {format:'site',units:'m',layers:L}}
-function est(){const k=[T.gk,T.B.map(b=>b.off?'x':hOf(b)).join()].join('|');if(T.ek!==k){const m=model();T.m=m;T.an=MASSAEngine.analyze(m,m.layers.map((_,i)=>i));T.ek=k}return MASSAEngine.estimate(T.an,T.scale,'PLA')}
+const volT=t=>{let v=0;for(let i=0;i<t.length;i+=9)v+=(t[i]*(t[i+4]*t[i+8]-t[i+5]*t[i+7])-t[i+1]*(t[i+3]*t[i+8]-t[i+5]*t[i+6])+t[i+2]*(t[i+3]*t[i+7]-t[i+4]*t[i+6]))/6;return Math.abs(v)};
+function model(){const B=build();return {format:'site',units:'m',layers:[['קרקע',T.g.tris],['מבנים',join(B.map(b=>b.tris))]].filter(x=>x[1].length).map(([name,tris])=>({name,tris,vol:volT(tris),objects:name==='מבנים'?B.length:1,visible:true}))}}
+/* the blocks are closed by construction and walls thinner than 0.9 mm are left out, so no file check is needed: only size and volume */
+function est(){build();const k=[T.gk,T.B.map(b=>b.off?'x':hOf(b)).join()].join('|');if(T.ek!==k){let z=0,v=0;if(T.gvk!==T.gk){T.gv=volT(T.g.tris);let m=0;const t=T.g.tris;for(let i=2;i<t.length;i+=3)if(t[i]>m)m=t[i];T.gz=m;T.gvk=T.gk}z=T.gz;v=T.gv;T.B.forEach(b=>{if(b.off)return;const t=b.tris;let top=0,bot=1e9;for(let i=2;i<t.length;i+=3){if(t[i]>top)top=t[i];if(t[i]<bot)bot=t[i]}z=Math.max(z,top);v+=volT(t)*Math.max(0,top-Math.max(bot+1.5,0))/(top-bot||1)});
+  const S3=[T.w*1000,T.h*1000,z*1000];T.an={tris:0,size:S3,bb:{mn:[-S3[0]/2,-S3[1]/2,0],mx:[S3[0]/2,S3[1]/2,S3[2]],size:S3},vol:v*1e9,thick:[],topo:{open:0,flat:0,nonMan:0,degenerate:0,shells:1,holes:[],openSeg:new Float32Array(0),byLayer:{}}};T.ek=k}return MASSAEngine.estimate(T.an,T.scale,'PLA')}
 const title=()=>`${T.name} 1:${T.scale}`;
-function use(){const e=est(),m=T.m,a=S.a,o=[];let n=1;m.layers.forEach((l,i)=>{o.push('o '+(i?'buildings':'ground'));const t=l.tris;for(let k=0;k<t.length;k+=3)o.push('v '+t[k].toFixed(3)+' '+t[k+1].toFixed(3)+' '+t[k+2].toFixed(3));for(let k=0;k<t.length/9;k++,n+=3)o.push('f '+n+' '+(n+1)+' '+(n+2))});
+function use(){est();const m=model(),a=S.a,o=[];let n=1;m.layers.forEach((l,i)=>{o.push('o '+(i?'buildings':'ground'));const t=l.tris;for(let k=0;k<t.length;k+=3)o.push('v '+t[k].toFixed(2)+' '+t[k+1].toFixed(2)+' '+t[k+2].toFixed(2));for(let k=0;k<t.length/9;k++,n+=3)o.push('f '+n+' '+(n+1)+' '+(n+2))});
  const buf=new TextEncoder().encode('# (c) OpenStreetMap contributors, ODbL. metres\n'+o.join('\n'));a.cropK=(a.cropK||0)+1;m.cropK=a.cropK;const keep=a.site&&a.site.key===T.ver?a.look:null;
  Object.assign(a,{file:T.name+' · 1:'+T.scale,size:buf.length,kind:'אתר',up:100,err:null,buf:buf.buffer,src:new Blob([buf]),server:false,parsing:false,model:m,model0:m,sel:m.layers.map((_,i)=>i),crop:null,cl:undefined,cropUI:false,crect:null,cshape:null,an:T.an,float:null,anErr:false,checked:true,shown:true,fix:null,fixed:null,fixManual:false,scale:T.scale,scaleSet:true,layersF:false,delStack:[],csel:[],clean:false,resume:null,plotMode:'whole',shape:null,rect:null,alts:[],
-  site:{key:T.ver,file:T.name+' · 1:'+T.scale,name:T.name,lng:+T.lng.toFixed(6),lat:+T.lat.toFixed(6),bearing:+T.bearing.toFixed(1),scale:T.scale,mm:T.mm,topo:T.topo,buildings:build().length,guessed:T.B.filter(b=>!b.off&&!b.known&&b.fl===null).length,floors:T.floors}});
- if(e.thin>=3&&e.thinShare>.02&&H.autoFix)H.autoFix();a.bkey=null;H.go('a_color')}
+  site:{key:T.ver,file:T.name+' · 1:'+T.scale,name:T.name,lng:+T.lng.toFixed(6),lat:+T.lat.toFixed(6),bearing:+T.bearing.toFixed(1),scale:T.scale,w:T.w,h:T.h,parts:partsN(),topo:T.topo&&!!T.hAt,roads:T.road,buildings:build().length,guessed:T.B.filter(b=>!b.off&&!b.known&&b.fl===null).length,floors:T.floors}});
+ a.bkey=null;H.go('a_color')}
 
 /* ---------- מסכים ---------- */
-const seg=(a,cur,attr,f)=>`<span class="sseg">${a.map(v=>`<button class="lnk ${v===cur?'on':''}" ${attr}="${v}" aria-pressed="${v===cur}">${f(v)}</button>`).join('')}</span>`;
+const sizeT=()=>`${cm(mmOf(T.w)/10)} × ${cm(mmOf(T.h)/10)} ס״מ`;
 SC.b_lib=()=>({prog:[1,6],title:'איפה האתר?',body:`<div class="sfind"><input id="sq" type="search" placeholder="כתובת או מקום בחיפה" aria-label="חיפוש כתובת או מקום בחיפה" autocomplete="off" value="${esc(T.q)}"><div class="shits" id="shits" hidden></div></div>
- <div class="sq">${PLACES.map(p=>`<button class="lnk ${T.name===p[0]?'on':''}" data-splace="${p[0]}">${p[0]}</button>`).join('')}</div>
  <div class="smob mobonly" id="smap"></div>
- <div class="srow2"><span>קנה מידה</span>${seg([500,1000,2500],T.scale,'data-sscale',v=>'1:'+v)}</div>
- <div class="srow2" style="border-bottom:1px solid #E6DFD8"><span>גודל המודל</span>${seg([120,180,240],T.mm,'data-smm',v=>v/10+' ס״מ')}</div>
- <p class="sres"><span id="sname">${esc(T.name)}</span> · ${fmtN(sizeM())} × ${fmtN(sizeM())} מ׳<small>גוררים את המפה מתחת למסגרת. לחצן ימני מסובב אותה.</small></p>
- ${T.err?`<div class="banner" role="alert">${T.err}</div>`:''}`,
+ <p class="sub" style="margin:2px 0 20px">גוררים את המפה לאתר, ואת גבולות המסגרת לגודל הרצוי.</p>
+ <div class="sc-in"><label for="sscl">קנה מידה</label><span dir="ltr" class="sc-f">1 : <input id="sscl" inputmode="numeric" aria-label="קנה מידה, המספר אחרי 1:" value="${T.scale}" autocomplete="off"></span></div>
+ ${T.scErr?`<p class="sub" role="alert" style="color:#A63D14;margin:8px 2px 0">${T.scErr}</p>`:''}
+ <p class="sres" id="ssize">${sizeT()}<small>${partsT()}${partsN()>1?', לפי הקווים שבמסגרת':''}</small></p>
+ ${T.err?`<div class="banner" role="alert" style="margin-top:14px">${T.err}</div>`:''}`,
  foot:`<button class="btn" data-sbuild="1" ${T.busy?'disabled':''}>${T.busy||(T.B&&T.B.length?'המשך למודל ←':'בניית המודל ←')}</button>`,side:['','','']});
 SC.b_model=()=>{if(!T.B)return SC.b_lib();const B=build(),e=est(),un=T.B.filter(b=>!b.off&&!b.known&&b.fl===null).length,off=T.B.filter(b=>b.off).length,s=T.sel!==null?T.B[T.sel]:null;
  const step=(l,n,a)=>`<div class="sstep"><span><button class="r" data-${a}="-1" aria-label="קומה פחות" ${n<=1?'disabled':''}>−</button><b>${n>1?n+' קומות':'קומה אחת'}</b><button class="r" data-${a}="1" aria-label="קומה נוספת">+</button></span>${l}</div>`;
  return {prog:[2,6],title:title(),body:`<div class="smob mobonly" id="smod"></div>
- <p class="sres" style="margin-top:0">${fmtN(B.length)} מבנים${T.topo&&T.hAt?` · הפרש גובה ${fmtN(T.g.relief)} מ׳`:''}<small>${e.size.map(v=>cm(v/10)).join(' × ')} ס״מ · כ-${fmtN(e.grams)} גרם · כ-${e.hours} שעות</small></p>
+ <p class="sres" style="margin-top:0">${fmtN(B.length)} מבנים${T.topo&&T.hAt?` · הפרש גובה ${fmtN(T.g.relief)} מ׳`:''}<small>${e.size.map(v=>cm(v/10)).join(' × ')} ס״מ · ${partsN()>1?partsN()+' חלקים':'חלק אחד'} · כ-${fmtN(e.grams)} גרם · כ-${e.hours} שעות</small></p>
  ${s?`<div class="scard" style="border-color:#1F1C1A"><b>המבנה שנבחר</b><p>${s.fl!==null?'הגובה נקבע ידנית':s.known?'הגובה מהמפה':'הגובה משוער'}</p>${step('<button class="lnk" data-soff="1">להסיר</button>',flOf(s),'sfl')}</div>`:`<p class="sub" style="margin:12px 0">לוחצים על מבנה כדי לשנות גובה או להסיר אותו.</p>`}
- ${un?`<div class="scard"><b>${un>1?`ל-${fmtN(un)} מבנים אין גובה במפה`:'למבנה אחד אין גובה במפה'}</b><p>מסומנים בכתום. הגובה שלהם משוער:</p>${step('',T.floors,'sall')}</div>`:''}
+ ${un?`<div class="scard"><b>${un>1?`ל-${fmtN(un)} מבנים אין גובה במפה`:'למבנה אחד אין גובה במפה'}</b><p>מסומנים בכתום, ומקבלים בינתיים:</p>${step('',T.floors,'sall')}</div>`:''}
  ${off?`<p class="sub" style="margin:0 0 12px">${off>1?`הוסרו ${off} מבנים`:'הוסר מבנה אחד'} · <button class="lnk" data-sback="1">ביטול</button></p>`:''}
  ${T.hAt?`<button class="stog" data-stopo="1" aria-pressed="${T.topo}"><span>טופוגרפיה</span><i aria-hidden="true"></i></button>`:'<p class="sub">הטופוגרפיה לא נטענה, והקרקע שטוחה.</p>'}
- <p class="ssrc">מידע פתוח מ-<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>${T.topo&&T.hAt?' ו-Terrain Tiles':''}. מתאים למודל סביבה, ולא למדידה מדויקת.</p>`,
+ <button class="stog" data-sroad="1" aria-pressed="${T.road}"><span>רחובות</span><i aria-hidden="true"></i></button>
+ <p class="ssrc">מידע פתוח מ-<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>${T.topo&&T.hAt?' ו-Terrain Tiles':''}. רוחב הרחובות והטופוגרפיה מקורבים.</p>`,
  foot:`<button class="btn" data-suse="1">המשך לצבע וטקסטורה ←</button>`,side:['','','']}};
-function cap(){const c=document.querySelector('#dkB .dk-cap');if(!c||!['b_lib','b_model'].includes(S.scr))return;c.innerHTML=`<b>${esc(T.name)}</b><span>1:${T.scale}</span><span>${fmtN(sizeM())} × ${fmtN(sizeM())} מ׳ במציאות</span><span>${T.mm/10} × ${T.mm/10} ס״מ בהדפסה</span>`}
+function cap(){const c=document.querySelector('#dkB .dk-cap');if(!c||!['b_lib','b_model'].includes(S.scr))return;c.innerHTML=S.scr==='b_lib'?`<b>${esc(T.name)}</b>`:`<span>${fmtN(T.w)} × ${fmtN(T.h)} מ׳ במציאות</span>`}
 function after(){if(S.scr!=='b_lib'&&S.scr!=='b_model')return;if(S.scr==='b_model'&&!T.B)S.scr='b_lib';const st=window.__dkStage&&window.__dkStage();
  if(window.__massaUser&&!window.__massaUser())return;
  if(S.scr==='b_lib'){const box=st||document.getElementById('smap');mountMap(box);cap();return}
@@ -115,14 +132,14 @@ function after(){if(S.scr!=='b_lib'&&S.scr!=='b_model')return;if(S.scr==='b_mode
  try{M3.mountBodies(box,B,look,T.sel!==null?[T.sel]:[],id=>{T.sel=id==='g'||id===null||id===undefined?null:id;H.get('render')()},'site'+T.ek,{cell:20*T.scale/1000,outline:true,names,keep:'site'+T.ver,fitAll:true})}catch(e){console.error(e);box.innerHTML='<div class="smsg">התצוגה התלת-ממדית לא זמינה בדפדפן הזה</div>'}cap()}
 const r0=H.get('render');H.set('render',function(){r0();after()});
 
-document.addEventListener('input',e=>{if(e.target.id==='sq')search(e.target.value)});
+let st=0;
+function setScale(v){const n=+v;if(!v)return;if(!/^\d+$/.test(v)||n<50||n>10000){T.scErr='צריך מספר בין 50 ל-10,000';H.get('render')();return}if(n===T.scale&&!T.scErr)return;T.scErr='';T.scale=n;T.B=null;drawFrame();H.get('render')()}
+document.addEventListener('input',e=>{if(e.target.id==='sq')search(e.target.value);if(e.target.id==='sscl'){clearTimeout(st);const v=e.target.value.trim();st=setTimeout(()=>setScale(v),500)}});
+document.addEventListener('change',e=>{if(e.target.id==='sscl'){clearTimeout(st);setScale(e.target.value.trim())}});
 document.addEventListener('keydown',e=>{if(e.target.id==='sq'&&e.key==='Enter'&&Array.isArray(T.hits)&&T.hits[0]){e.preventDefault();pick(0)}});
 function pick(i){const h=T.hits[i];T.q=h.t;moveTo(h.c[0],h.c[1],h.t);H.get('render')()}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-splace],[data-shit],[data-sscale],[data-smm],[data-sbuild],[data-smap],[data-sfl],[data-sall],[data-soff],[data-sback],[data-stopo],[data-suse]');if(!t)return;const d=t.dataset,R=()=>H.get('render')();e.stopPropagation();
- if(d.splace){const p=PLACES.find(x=>x[0]===d.splace);T.q='';moveTo(p[1],p[2],p[0]);R()}
- else if(d.shit)pick(+d.shit);
- else if(d.sscale){T.scale=+d.sscale;T.B=null;fitZoom(true);R()}
- else if(d.smm){T.mm=+d.smm;T.B=null;fitZoom(true);R()}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-shit],[data-sbuild],[data-smap],[data-sfl],[data-sall],[data-soff],[data-sback],[data-stopo],[data-sroad],[data-suse]');if(!t)return;const d=t.dataset,R=()=>H.get('render')();e.stopPropagation();
+ if(d.shit)pick(+d.shit);
  else if(d.smap){mountMap(mapEl.parentNode)}
  else if(d.sbuild){T.B&&T.B.length?H.go('b_model'):load()}
  else if(d.sfl){const b=T.B[T.sel];b.fl=Math.max(1,Math.min(60,flOf(b)+ +d.sfl));R()}
@@ -130,6 +147,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-splace],[d
  else if(d.soff){T.B[T.sel].off=true;T.sel=null;R()}
  else if(d.sback){T.B.forEach(b=>b.off=false);R()}
  else if(d.stopo){T.topo=!T.topo;R()}
+ else if(d.sroad){T.road=!T.road;R()}
  else if(d.suse)use()},true);
 window.__massaSite=T;
 if(S.scr==='b_lib')H.get('render')();

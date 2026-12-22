@@ -197,9 +197,9 @@
     return w; }
   function wallMat(THREE) { const WK = { value: 0 }, m = new THREE.MeshPhongMaterial({ side: THREE.DoubleSide, flatShading: true, shininess: 4, specular: 0x101010 }); m.userData.WK = WK;
     m.onBeforeCompile = (sh) => { sh.uniforms.wallK = WK;
-      sh.vertexShader = 'attribute float wall;\nvarying float vWall;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall = wall;');
-      sh.fragmentShader = 'uniform float wallK;\nvarying float vWall;\n' + sh.fragmentShader.replace(/bumpScale \*/g, '(bumpScale * mix(1.0, mix(0.08, 1.0, vWall), wallK)) *')
-        .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, diffuse, (1.0 - vWall) * 0.85 * wallK);'); };
+      sh.vertexShader = 'attribute float wall;\nattribute float sunk;\nvarying float vWall;\nvarying float vSunk;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall = wall; vSunk = sunk;');
+      sh.fragmentShader = 'uniform float wallK;\nvarying float vWall;\nvarying float vSunk;\n' + sh.fragmentShader.replace(/bumpScale \*/g, '(bumpScale * mix(1.0, mix(0.08, 1.0, vWall), wallK)) *')
+        .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, diffuse, (1.0 - vWall) * 0.85 * wallK);\n diffuseColor.rgb *= 1.0 - 0.3 * vSunk;'); };
     return m; }
   /* box-projected uvs, so a texture keeps the same size on every face */
   function boxUV(tris, cell) { const n = tris.length / 3, uv = new Float32Array(n * 2);
@@ -243,21 +243,27 @@
   function mountBodies(el, bodies, look, sel, onPick, key, opts) {
     opts = opts || {};
     if (!el || !window.THREE) return; const v = ensure(), THREE = v.THREE, selSet = new Set(sel);
+    if (B && opts.keep && B.keep === opts.keep && B.key !== key && v.key === 'B' + B.key) { /* same model, a few bodies changed: rebuild only those, and leave the view where it is */
+      const old = new Map(B.meshes.map((m) => [m.id, m])), cell = opts.cell || 1; B.meshes = bodies.map((b) => { const o = old.get(b.id); if (o && o.g.attributes.position.array === b.tris) { old.delete(b.id); return o; }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b.tris, 3)); g.computeVertexNormals(); g.computeBoundingBox(); g.setAttribute('uv', new THREE.BufferAttribute(boxUV(b.tris, cell), 2)); g.setAttribute('wall', new THREE.BufferAttribute(wallAttr(b.tris), 1)); if (b.tris.sunk) g.setAttribute('sunk', new THREE.BufferAttribute(b.tris.sunk, 1));
+        const m = { id: b.id, g }; m.mesh = new THREE.Mesh(g, wallMat(THREE)); m.mesh.userData.id = b.id; m.mesh.raycast = function (rc, out) { const q = this.geometry; this.geometry = m.g; THREE.Mesh.prototype.raycast.call(this, rc, out); this.geometry = q; }; m.edges = new THREE.LineSegments(new THREE.EdgesGeometry(g, g.attributes.position.count > 3e4 ? 50 : 30), new THREE.LineBasicMaterial({ color: 0x1b2530, transparent: true, opacity: 0.35 }));
+        [m.mesh, m.edges].forEach((x) => { x.position.set(-B.c.x, -B.c.y, -B.c.z); v.group.add(x); }); return m; });
+      old.forEach((m) => { [m.mesh, m.edges].forEach((x) => { if (x) { v.group.remove(x); x.material.dispose(); if (x.geometry !== m.g) x.geometry.dispose(); } }); m.g.dispose(); if (B.base) delete B.base[m.id]; }); B.key = key; v.key = 'B' + key; B.snap = null; }
     if (!B || B.key !== key || v.key !== 'B' + key) {
       if (B && B.rectObj) v.scene.remove(B.rectObj); if (B && B.polyObj) v.scene.remove(B.polyObj);
       v.key = 'B' + key; while (v.group.children.length) { const o = v.group.children.pop(); o.geometry && o.geometry.dispose(); o.material && [].concat(o.material).forEach((q) => q.dispose()); }
-      const box = new THREE.Box3(); if (B) B.meshes.forEach((m) => { m.g.dispose(); m.rg && m.rg.dispose(); }); B = { key, meshes: [], onPick, hover: null };
+      const box = new THREE.Box3(); if (B) B.meshes.forEach((m) => { m.g.dispose(); m.rg && m.rg.dispose(); }); B = { key, keep: opts.keep || null, meshes: [], onPick, hover: null };
       bodies.forEach((b) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b.tris, 3)); g.computeVertexNormals(); g.computeBoundingBox(); box.union(g.boundingBox); B.meshes.push({ id: b.id, g }); });
       const s0 = box.getSize(new THREE.Vector3()), cell = opts.cell || Math.max(s0.x, s0.y, s0.z) / 10 || 1;
       B.plan = !!opts.plan; let zl = 0, zh = 1;
       if (B.plan) { const zs = []; let tot = 0; B.meshes.forEach((m) => { tot += m.g.attributes.position.count; }); const st = Math.max(1, Math.floor(tot / 50000));
         B.meshes.forEach((m) => { const a = m.g.attributes.position.array; for (let i = 2; i < a.length; i += 3 * st) zs.push(a[i]); }); zs.sort((x, y) => x - y);
         zl = zs[Math.floor(zs.length * 0.03)] || 0; zh = zs[Math.floor(zs.length * 0.97)] || 1; if (zh - zl < 1e-9) zh = zl + 1; }
-      B.meshes.forEach((m) => { m.g.setAttribute('uv', new THREE.BufferAttribute(boxUV(m.g.attributes.position.array, cell), 2)); m.g.setAttribute('wall', new THREE.BufferAttribute(wallAttr(m.g.attributes.position.array), 1));
+      B.meshes.forEach((m) => { m.g.setAttribute('uv', new THREE.BufferAttribute(boxUV(m.g.attributes.position.array, cell), 2)); m.g.setAttribute('wall', new THREE.BufferAttribute(wallAttr(m.g.attributes.position.array), 1)); { const k = m.g.attributes.position.array.sunk; if (k) m.g.setAttribute('sunk', new THREE.BufferAttribute(k, 1)); }
         if (B.plan) { const a = m.g.attributes.position.array, col = new Float32Array(a.length); for (let i = 0; i < a.length; i += 9) { const z = Math.max(a[i + 2], a[i + 5], a[i + 8]), t = Math.max(0, Math.min(1, (z - zl) / (zh - zl))), band = t < 0.06 ? 0 : t < 0.22 ? 1 : t < 0.45 ? 2 : t < 0.7 ? 3 : 4, C = PLAN[band];
             for (let j = 0; j < 9; j += 3) { col[i + j] = C[0]; col[i + j + 1] = C[1]; col[i + j + 2] = C[2]; } } m.g.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
         m.mesh = new THREE.Mesh(m.g, B.plan ? new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }) : wallMat(THREE)); m.mesh.userData.id = m.id; m.mesh.raycast = function (rc, out) { const g = this.geometry; this.geometry = m.g; THREE.Mesh.prototype.raycast.call(this, rc, out); this.geometry = g; }; v.group.add(m.mesh);
-        if (!opts.noEdges) { const eg = new THREE.EdgesGeometry(m.g, 30); m.edges = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x1b2530, transparent: true, opacity: 0.35 })); v.group.add(m.edges); } });
+        if (!opts.noEdges) { const eg = new THREE.EdgesGeometry(m.g, m.g.attributes.position.count > 3e4 ? 50 : 30); m.edges = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x1b2530, transparent: true, opacity: 0.35 })); v.group.add(m.edges); } });
       const rf = opts.fitAll ? null : robustFit(bodies.map((b) => b.tris), THREE), c = rf ? rf.c : box.getCenter(new THREE.Vector3()); if (rf) s0.copy(rf.s); v.group.children.forEach((o) => o.position.set(-c.x, -c.y, -c.z)); v.r = Math.max(s0.x, s0.y, s0.z) || 1; if (!(opts.keep && v.keepK === opts.keep)) { v.dist = v.r * 2.1; v.tgt.set(0, 0, 0); } v.keepK = opts.keep || null; B.c = c; B.zTop = box.max.z - c.z;
       const bc = box.getCenter(new THREE.Vector3()), bs = box.getSize(new THREE.Vector3()); B.ext = rf ? { cx: 0, cz: 0, w: rf.s.x, d: rf.s.y } : { cx: bc.x - c.x, cz: -(bc.y - c.y), w: bs.x, d: bs.y }; B.fitPending = true;
       if (!v.pickBound) { v.pickBound = true; const cv = v.renderer.domElement; let d0 = null;
