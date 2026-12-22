@@ -47,7 +47,7 @@ body.desk #dk{display:grid;grid-template-rows:64px minmax(0,1fr);height:100vh;co
 #dkA .pp{border-radius:980px;border-color:#D9D2CB}
 #dkA .pp.on{background:#1F1C1A;border-color:#1F1C1A}
 #dkA .lnk{color:#1F1C1A}
-#dkA .prog{position:relative;padding-top:26px}
+#dkA .prog{position:relative;padding-top:26px;padding-bottom:12px;background:#FBF9F7;z-index:2}
 #dkA .prog::before{content:attr(data-l);position:absolute;top:2px;right:16px;font-size:13px;color:#6E6761}
 #dkA .prog span{height:3px}
 #dkA .opt{border:1px solid #E1DAD3;border-radius:14px;background:#fff;color:#1F1C1A}
