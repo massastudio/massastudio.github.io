@@ -11,18 +11,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#eef1f4;--ink:#1B2530;--muted:#5b6673;--card:#fff;--line:#d9dfe5;--blue:#1E62C0;--green:#1E7A3C;--red:#B3261E;--orange:#D35400;--soft:#f6f8fa}
+:root{color-scheme:only light;--bg:#F3EFEB;--ink:#1F1C1A;--muted:#6E6761;--card:#fff;--line:#E1DAD3;--blue:#1E62C0;--green:#1E6B3F;--red:#A6281E;--orange:#B8430F;--soft:#F6F2EE}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Heebo,Arial,sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-.top{position:sticky;top:0;z-index:5;background:#1B2530;color:#fff;display:flex;align-items:center;gap:18px;padding:0 22px;height:56px}
+.top{position:sticky;top:0;z-index:5;background:#1F1C1A;color:#fff;display:flex;align-items:center;gap:18px;padding:0 22px;height:56px}
 .logo{font-weight:800;font-size:19px;letter-spacing:.5px;white-space:nowrap}.logo small{font-weight:500;opacity:.7;font-size:13px;margin-inline-start:6px}
 .tabs{display:flex;gap:2px;flex:1;overflow-x:auto}
-.tabs button{background:none;border:0;color:#c9d3dd;padding:16px 14px;border-bottom:3px solid transparent;white-space:nowrap}
-.tabs button.on{color:#fff;border-bottom-color:#7FB0E6;font-weight:700}
-.tabs .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-inline-start:6px;border-radius:10px;background:#D35400;color:#fff;font-size:12px;line-height:20px;text-align:center}
-.me{font-size:13px;opacity:.85;white-space:nowrap}.me button{background:none;border:1px solid #556270;color:#fff;border-radius:6px;padding:3px 10px;margin-inline-start:8px}
+.tabs button{background:none;border:0;color:#D8D0C8;padding:16px 14px;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button.on{color:#fff;border-bottom-color:#F26B38;font-weight:700}
+.tabs .cnt{display:inline-block;min-width:20px;padding:0 6px;margin-inline-start:6px;border-radius:10px;background:#F26B38;color:#1F1C1A;font-size:12px;line-height:20px;text-align:center}
+.me{font-size:13px;opacity:.85;white-space:nowrap}.me button{background:none;border:1px solid #6E6761;color:#fff;border-radius:6px;padding:3px 10px;margin-inline-start:8px}
 main{padding:20px 22px 40px;max-width:1500px;margin:0 auto}
 h1{font-size:22px;margin:0}h2{font-size:17px;margin:0 0 10px}
 .sub{color:var(--muted);font-size:13px}
@@ -36,7 +36,7 @@ h1{font-size:22px;margin:0}h2{font-size:17px;margin:0 0 10px}
 .in{border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:#fff;min-height:36px}
 /* board */
 .board{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:14px;align-items:start}
-.col{background:#e3e8ed;border-radius:12px;padding:10px;min-height:200px}
+.col{background:#EAE4DD;border-radius:12px;padding:10px;min-height:200px}
 .col h3{margin:2px 4px 10px;font-size:15px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .col h3 span{font-weight:500;color:var(--muted);font-size:12px}
 .card{background:var(--card);border-radius:10px;padding:10px 12px;margin-bottom:8px;border:1px solid var(--line);cursor:pointer;display:block;width:100%;text-align:start}
@@ -49,7 +49,7 @@ h1{font-size:22px;margin:0}h2{font-size:17px;margin:0 0 10px}
 .tag{display:inline-block;border-radius:6px;padding:0 7px;font-size:12px;font-weight:600;line-height:20px;background:var(--soft);color:var(--muted)}
 .tag.red{background:#fde7e5;color:var(--red)}.tag.org{background:#fdeee3;color:var(--orange)}.tag.blue{background:#e6effb;color:var(--blue)}.tag.green{background:#e5f3ea;color:var(--green)}
 .sw{width:14px;height:14px;border-radius:50%;border:1px solid #0003;display:inline-block;vertical-align:-2px}
-.prog{height:6px;border-radius:3px;background:#e3e8ed;overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:var(--blue)}
+.prog{height:6px;border-radius:3px;background:#EAE4DD;overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:#F26B38}
 .empty{color:var(--muted);font-size:13px;text-align:center;padding:24px 8px}
 .foot{font-size:13px;color:var(--muted);margin:6px 4px 0}
 .foot button{background:none;border:0;color:var(--blue);padding:0;text-decoration:underline}
@@ -80,14 +80,22 @@ th{color:var(--muted);font-weight:600;font-size:13px}
 .field .in{color:var(--ink);font-size:15px}
 .login{max-width:420px;margin:12vh auto;background:var(--card);border-radius:14px;padding:28px;border:1px solid var(--line)}
 .login h1{margin-bottom:6px}
-.msg{padding:10px 12px;border-radius:8px;background:#e6effb;color:#123f7a;font-size:14px;margin-top:12px}
+.msg{padding:10px 12px;border-radius:8px;background:#F6F2EE;color:var(--ink);font-size:14px;margin-top:12px}
 .msg.err{background:#fde7e5;color:var(--red)}
 #toast{position:fixed;bottom:20px;inset-inline-start:50%;transform:translateX(50%);background:#1B2530;color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:20}
 #toast.on{opacity:1}
 .hide{display:none!important}
 @media(max-width:1000px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.board{grid-template-columns:1fr}.top{gap:8px;padding:0 10px}.logo small{display:none}}
-.chk{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:start;background:#fff;border:1px solid #d6dbe0;border-radius:10px;padding:10px 12px;margin:0 0 6px;font:inherit;cursor:pointer}.chk i{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid #1B2530;display:grid;place-items:center;font-style:normal;font-weight:800;color:#fff}.chk.on i{background:#1E9E57;border-color:#1E9E57}.chk.on>span{color:#5b6673}.chk small{display:block;color:#5b6673;font-size:13px;margin-top:2px}
+.now{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--soft)}.now h3{margin:0 0 4px;font-size:18px}.now p{margin:0;color:var(--muted)}.now .act{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.lnk{background:none;border:0;padding:0;color:var(--ink);text-decoration:underline;font-size:14px}
+.auto{margin:0 0 20px;padding:12px 16px;border-radius:14px;background:#E9F3EC;color:#1E4D31;font-size:14px}.auto b{display:block;font-size:15px;margin-bottom:2px}
+.steps{list-style:none;margin:0;padding:0}.steps>li{position:relative;padding:0 46px 18px 0}.steps>li:not(:last-child)::before{content:"";position:absolute;top:30px;bottom:-2px;right:14px;width:2px;background:var(--line)}.steps>li.done:not(:last-child)::before{background:var(--green)}
+.st-h{display:block;width:100%;text-align:start;background:none;border:0;padding:3px 0;font-size:16px;color:var(--muted)}.st-h i{position:absolute;right:0;top:0;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:14px;background:#fff;border:2px solid var(--line);color:var(--muted)}
+.steps>li.cur .st-h{font-weight:700;font-size:18px;color:var(--ink)}.steps>li.cur .st-h i{background:var(--ink);border-color:var(--ink);color:#fff}.steps>li.done .st-h i{background:var(--green);border-color:var(--green);color:#fff}.st-h:focus-visible{outline:3px solid #F2A583;outline-offset:3px;border-radius:6px}
+.st-b{padding:8px 0 6px}.st-b>p{margin:0 0 12px}.st-b .act{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:14px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.tip{font-size:14px;color:var(--muted)}
+.set{display:grid;grid-template-columns:auto 1fr;gap:2px 16px;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 10px}.set b{font-weight:500;color:var(--muted)}
+.more{border-top:1px solid var(--line);margin-top:24px}.more>summary{cursor:pointer;padding:14px 0;font-weight:600}
 </style>
 </head>
 <body>
@@ -100,10 +108,10 @@ th{color:var(--muted);font-weight:600;font-size:13px}
 const sb = supabase.createClient(MASSA_CFG.url, MASSA_CFG.key);
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ST = {quote:'הכנה ותמחור',unpaid:'הצעה נשלחה · ממתינה לסטודנטית',urgent:'בקשה דחופה',paywait:'שולם · לאישור',fix:'תיקון קובץ',queued:'בתור',prep:'הכנה להדפסה',printing:'בהדפסה',finishing:'ניקוי והרכבה',ready:'מוכן לאיסוף',shipped:'נשלח',delivered:'נמסר',failed:'תקלה · ממתינה לסטודנטית',cancelled:'בוטלה'};
+const ST = {quote:'הכנה ותמחור',unpaid:'מחיר נשלח · ממתינה לסטודנט',urgent:'בקשה דחופה',paywait:'שולם · לאישור',fix:'תיקון קובץ',queued:'בתור',prep:'הכנה להדפסה',printing:'בהדפסה',finishing:'ניקוי והרכבה',ready:'מוכן לאיסוף',shipped:'נשלח',delivered:'נמסר',failed:'תקלה · ממתינה לסטודנט',cancelled:'בוטלה'};
 const COLS = [
   {id:'todo', t:'לטיפול עכשיו', st:['quote','urgent','paywait','fix','failed']},
-  {id:'queue',t:'בתור והכנה', st:['queued','prep']},
+  {id:'queue',t:'בתור להדפסה', st:['queued','prep']},
   {id:'print',t:'בהדפסה', st:['printing','finishing']},
   {id:'ready',t:'מוכן', st:['ready','shipped']}];
 const S = {user:null, me:null, tab:'board', orders:[], colors:[], textures:[], settings:{}, open:null, events:[], q:''};
@@ -146,11 +154,11 @@ async function setStatus(id, status, okMsg, extra){
   toast(okMsg); await load(); if(S.open) await openOrder(S.open);
 }
 
-/* מייל לסטודנטית (פונקציית notify ב-Supabase) */
+/* מייל לסטודנט (פונקציית notify ב-Supabase) */
 async function notify(oid, kind){ try{ const {data,error}=await sb.functions.invoke('notify',{body:{oid,kind}});
   if(error||!data||!data.ok){ let m=''; try{ m=(await error?.context?.json?.())?.error||'' }catch(_){}
-    toast(m==='missing_secrets'?'המייל לסטודנטית לא נשלח: צריך להגדיר את Gmail בהגדרות הפונקציה':'המייל לסטודנטית לא נשלח'); return false }
-  return true }catch(_){ toast('המייל לסטודנטית לא נשלח'); return false } }
+    toast(m==='missing_secrets'?'המייל לסטודנט לא נשלח: צריך להגדיר את Gmail בהגדרות הפונקציה':'המייל לסטודנט לא נשלח'); return false }
+  return true }catch(_){ toast('המייל לסטודנט לא נשלח'); return false } }
 /* ---------- actions per status: one main action per card ---------- */
 function mainAction(o){
   switch(o.status){
@@ -160,46 +168,64 @@ function mainAction(o){
     case 'urgent':  return ['אישור הבקשה הדחופה', ()=>act('staff_approve',{oid:o.id},`#${o.id} אושרה ועברה לתור`), 'ok'];
     case 'fix':     return ['הקובץ תוקן', ()=>setStatus(o.id,'queued',`#${o.id} עברה לתור`)];
     case 'queued':  return ['נשלח למדפסת', ()=>setStatus(o.id,'printing',`#${o.id} בהדפסה`,{print_progress:0})];
-    case 'prep':    { const left=prepItems(o).filter(x=>!(o.prep_checks||{})[x[0]]).length; return [left?`נשלח למדפסת (נשארו ${left})`:'נשלח למדפסת', ()=>setStatus(o.id,'printing',`#${o.id} בהדפסה`,{print_progress:0}), '', !!left]; }
+    case 'prep':    return left(o).length?null:['נשלח למדפסת', ()=>setStatus(o.id,'printing',`#${o.id} בהדפסה`,{print_progress:0})];
     case 'printing':return ['ההדפסה הסתיימה', ()=>setStatus(o.id,'finishing',`#${o.id} עברה לניקוי`,{print_progress:100})];
     case 'finishing': return o.recv==='ship'
-      ? ['נשלח', async()=>{ await setStatus(o.id,'shipped',`#${o.id} סומנה כנשלחה`,{ready_at:new Date().toISOString()}); if(await notify(o.id,'shipped')) toast(`#${o.id} נשלחה, ונשלח מייל לסטודנטית`) }]
-      : ['מוכן לאיסוף', async()=>{ await setStatus(o.id,'ready',`#${o.id} מוכנה`,{ready_at:new Date().toISOString()}); if(await notify(o.id,'ready')) toast(`#${o.id} מוכנה, ונשלח מייל לסטודנטית`) }];
+      ? ['נשלח', async()=>{ await setStatus(o.id,'shipped',`#${o.id} סומנה כנשלחה`,{ready_at:new Date().toISOString()}); if(await notify(o.id,'shipped')) toast(`#${o.id} נשלחה, ונשלח מייל לסטודנט`) }]
+      : ['מוכן לאיסוף', async()=>{ await setStatus(o.id,'ready',`#${o.id} מוכנה`,{ready_at:new Date().toISOString()}); if(await notify(o.id,'ready')) toast(`#${o.id} מוכנה, ונשלח מייל לסטודנט`) }];
     case 'ready': case 'shipped': return ['נמסר', ()=>act('staff_deliver',{oid:o.id},`#${o.id} נמסרה`), 'ok'];
   }
   return null;
 }
 
-/* צעדי ההכנה ב-Bambu Studio, לפי מה שהסטודנטית בחרה */
-function prepItems(o){const sp=o.spec||{},cols=usedColors(o),it=[],nm=id=>{const c=colorOf(id);return c?c.name:id};
-  const fmt=/\.gz$/.test(o.print_file_path||'')?'OBJ':'3MF';
-  it.push(['file',o.print_file_path?`הורדת הקובץ המוכן להדפסה (${fmt})`:'הורדת הקובץ המקורי והמרה ל-STL או 3MF',o.print_file_path?`במילימטרים, בקנה מידה 1:${o.scale}, אחרי החיתוך והמחיקות שהסטודנטית עשתה`:'בהזמנה הזו אין קובץ מוכן. Bambu Studio לא פותח קבצי Rhino, SketchUp או Revit']);
-  it.push(['import','גרירת הקובץ ל-Bambu Studio ובדיקת הצבעים',fmt==='3MF'?'כל גוש מופיע ברשימת Objects כאובייקט נפרד בשם body_N_צבע. לבדוק שלכל אובייקט נבחר הפילמנט הנכון (עמודת Fila.)':'בחלון שנפתח בייבוא OBJ, כל צבע מותאם לפילמנט']);
-  it.push(['repair','תיקון רשת אם צריך','אם ליד שם האובייקט מופיע משולש כתום (open edges), לוחצים Repair']);
-  it.push(['ams','טעינת הצבעים ב-AMS',cols.length?cols.map((c,i)=>`שקע ${i+1}: ${nm(c)}`).join(' · '):'שקע 1: לבן']);
-  const fz=sp.fuzzy||{};Object.entries(fz).forEach(([t,f])=>{const names=(sp.bodies||[]).map((b,i)=>b.texture===t?'body_'+(i+1):null).filter(Boolean);
-    it.push(['fz_'+t,`Fuzzy Skin ל${texName(t)}`,`לבחור ברשימת Objects את ${names.slice(0,6).join(', ')}${names.length>6?' ועוד '+(names.length-6):''}, קליק ימני ← הוספת הגדרות ← Fuzzy skin: ${f.mode==='holes'?'Contour and hole':'Contour'} · Thickness ${f.th} מ״מ · Point distance ${f.pd} מ״מ`])});
-  if((sp.textures||[]).includes('stone'))it.push(['stone','בדיקת קיר האבן ב-Preview','התבליט כבר חרוט במודל, ואין צורך להפעיל Fuzzy Skin. לוודא שהמישקים בין האבנים נראים']);
-  if(o.parts>1)it.push(['cut',`חיתוך ל-${o.parts} חלקים`,'המודל גדול ממשטח ה-X2D (25.6 × 25.6 ס״מ)']);
-  if(sp.plot)it.push(['plot','מגרש ההתערבות',sp.plot.summary||'']);
-  if(sp.fix==='team'&&sp.fix_manual)it.push(['fix','תיקון ידני של הקובץ','לפי הצעת המחיר שאושרה']);
-  it.push(['slice','Slice ושמירת הפרויקט',`לשמור את הפרויקט (order-${o.id}.3mf) ולהזין למטה את הזמן והגרמים מהסלייסר. ההערכה בהזמנה: כ-${o.est_grams||'?'} גרם, כ-${o.est_hours?Math.round(o.est_hours):'?'} שעות`]);
-  return it}
+/* שלבי העבודה של העובד: רק מה שצריך לעשות ידנית. מה שהאתר כבר הכין מופיע בנפרד (autoDone) ואין מה לסמן בו */
+function steps(o){const sp=o.spec||{},L=[],ok=!!o.print_file_path,cols=usedColors(o),nm=id=>{const c=colorOf(id);return c?c.name:id},sw=id=>{const c=colorOf(id);return `<span class="sw" style="background:${c?c.hex:'#ccc'}"></span>`},
+  dl=`<button class="btn" data-pfile="${o.id}">הורדת קובץ ההדפסה</button>`,org=o.file_path?`<button class="lnk" data-file="${o.id}">הקובץ המקורי</button>`:'';
+  if(sp.fix==='team'&&sp.fix_manual)L.push({k:'fix',t:'תיקון הקובץ',b:`<p>הסטודנט ביקש שהצוות יתקן את הקובץ. ${(sp.fix_list||[]).length?'מה לתקן:':'האתר לא תיקן אותו.'}</p>${(sp.fix_list||[]).length?`<ul style="margin:0 0 12px;padding-inline-start:20px">${sp.fix_list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<p class="tip">חור במודל: Repair ב-Bambu Studio. קיר דק: מעבים בקובץ המקורי.</p>`,act:ok?dl+org:org?`<button class="btn" data-file="${o.id}">הורדת הקובץ המקורי</button>`:''});
+  L.push({k:'open',t:'פתיחת הקובץ',b:ok?`<p>מורידים את הקובץ וגוררים אותו ל-Bambu Studio.</p><p class="tip">מופיע משולש כתום ליד שם של חלק? לוחצים עליו ובוחרים Repair.</p>`:`<p>להזמנה הזו אין קובץ מוכן. מורידים את המקורי, ממירים ל-3MF בקנה מידה 1:${o.scale||1}, ופותחים ב-Bambu Studio.</p>`,act:ok?dl+org:`<button class="btn" data-file="${o.id}">הורדת הקובץ המקורי</button>`});
+  const fz=Object.entries(sp.fuzzy||{}),B=sp.bodies||[];
+  L.push({k:'color',t:fz.length?'צבע וטקסטורה':'צבע',b:`<p>טוענים את הגלילים במדפסת לפי הסדר:</p>${(cols.length?cols:['white']).map((id,i)=>`<div class="slot"><b>שקע ${i+1}</b>${sw(id)}${esc(nm(id))}${colorOf(id)&&!colorOf(id).in_stock?' <span class="tag red">חסר במלאי</span>':''}</div>`).join('')}${fz.map(([k,f])=>{const n=B.map((b,i)=>b.texture===k?'body_'+(i+1):null).filter(Boolean);return `<p style="margin:16px 0 8px">טקסטורה ${esc(texName(k))}: בוחרים ב-Bambu Studio את <bdi>${n.slice(0,6).join(', ')}</bdi>${n.length>6?` ועוד ${n.length-6}`:''}, ומגדירים Fuzzy skin:</p><div class="set"><b>Fuzzy skin</b><bdi>${f.mode==='holes'?'Contour and hole':'Contour'}</bdi><b>Thickness</b><bdi>${f.th}</bdi><b>Point distance</b><bdi>${f.pd}</bdi></div>`}).join('')}`});
+  if(o.parts>1||sp.plot)L.push({k:'cut',t:'חיתוך לחלקים',b:`${o.parts>1?`<p>בהזמנה יש ${o.parts} חלקים. משטח ההדפסה הוא 25.6 × 25.6 ס״מ, ומה שגדול ממנו נחתך בכלי Cut.</p>`:''}${sp.plot?`<p>מגרש ההתערבות מודפס בנפרד: ${esc(sp.plot.summary||'')}.</p>`:''}`});
+  if(o.status==='prep')L.push({k:'send',t:'שליחה למדפסת',b:'<p>לוחצים Slice, בודקים את התצוגה ושולחים להדפסה.</p>'});
+  else L.push({k:'price',t:'מחיר סופי',b:'<p>לוחצים Slice ומעתיקים לכאן את הזמן והמשקל.</p>'+`<p class="tip">שומרים את הפרויקט בשם <bdi>order-${o.id}.3mf</bdi>, להדפסה אחרי התשלום.</p>`});
+  return L}
+const isDone=(o,k)=>!!(o.prep_checks||{})['s_'+k],left=o=>steps(o).slice(0,-1).filter(x=>!isDone(o,x.k)),curStep=o=>{const L=steps(o);return L.findIndex((x,i)=>i===L.length-1||!isDone(o,x.k))};
+function autoDone(o){const sp=o.spec||{};if(!o.print_file_path)return '';const tx=sp.textures||[],l=[`קנה מידה 1:${o.scale}`,'צבע לכל חלק'];if(tx.includes('stone'))l.push('תבליט אבן');if(sp.crop||sp.deleted)l.push('מחיקות וחיתוך של הסטודנט');if(sp.fix_pieces)l.push('עיבוי חלקים דקים');return `<div class="auto"><b>✓ כבר מוכן בקובץ</b>${l.join(', ')}. לא צריך לבדוק או לסמן.</div>`}
+function stepsHTML(o){const L=steps(o),c=S.step!=null&&L[S.step]?S.step:curStep(o),lf=left(o);
+  return `<ol class="steps">${L.map((x,i)=>{const cur=i===c,dn=isDone(o,x.k)&&i<L.length-1,last=i===L.length-1;
+    return `<li class="${cur?'cur':''} ${dn?'done':''}"><button class="st-h" data-step="${i}" aria-expanded="${cur}"><i aria-hidden="true">${dn?'✓':i+1}</i>${x.t}${dn?'<span class="sr">, הושלם</span>':''}</button>
+    ${cur?`<div class="st-b">${x.b}${last?(lf.length?`<div class="msg">קודם מסיימים: ${lf.map(q=>q.t).join(', ')}.</div>`:x.k==='price'?quoteForm(o,true):`<div class="act"><button class="btn" data-main="${o.id}">נשלח למדפסת</button></div>`):`<div class="act">${dn?'':x.act||''}<button class="btn ${dn||x.act?'sec':''}" data-done="${x.k}">${dn?'לסמן כלא גמור':'סיימתי, לשלב הבא'}</button></div>`}</div>`:''}</li>`}).join('')}</ol>`}
+/* מה קורה עכשיו בהזמנה, במשפט אחד, והפעולה היחידה שצריך */
+function nowHTML(o){const st=o.status,fail=`<button class="lnk" data-failopen="1">דיווח על תקלה</button>`,box=(h,p,a)=>`<div class="now"><h3>${h}</h3><p>${p}</p>${a?`<div class="act">${a}</div>`:''}</div>`,m=(c)=>{const a=mainAction(o);return a?`<button class="btn ${c===undefined?a[2]||'':c}" data-main="${o.id}">${a[0]}</button>`:''},pf=o.print_file_path?`<button class="lnk" data-pfile="${o.id}">קובץ ההדפסה</button>`:'';
+  if(st==='quote'||st==='prep')return autoDone(o)+stepsHTML(o);
+  if(st==='unpaid')return box('ממתינים לסטודנט',o.quoted_at?`נשלח מחיר סופי: ${o.price} ₪. אין מה לעשות עד לתשלום.`:'אין מה לעשות עד לתשלום.',m('sec'))+(o.quoted_at?`<details style="margin-top:10px"><summary class="sub" style="cursor:pointer">שינוי המחיר שנשלח</summary>${quoteForm(o,true)}</details>`:'');
+  if(st==='paywait')return box('לבדוק שהתשלום הגיע',`הסטודנט דיווח על תשלום של ${o.price} ₪${o.paid_at?' ב-'+fmtT(o.paid_at):''}. בודקים בביט ומאשרים.`,m());
+  if(st==='urgent')return box('בקשה דחופה',`הסטודנט מבקש לקבל את המודל עד ${fmtD(o.due_date||o.ready_date)}. מאשרים רק אם אפשר לעמוד בזה.`,m());
+  if(st==='fix')return box('לתקן את הקובץ','אחרי התיקון ההזמנה עוברת לתור.',m()+pf);
+  if(st==='queued')return box('להדפיס',`ההזמנה שולמה. פותחים את הפרויקט השמור (<bdi>order-${o.id}.3mf</bdi>) ושולחים למדפסת.`,m()+pf+fail);
+  if(st==='printing')return box('בהדפסה','הסטודנט רואה את ההתקדמות באתר.',m()+fail)+`<div class="blk"><h4>התקדמות: <span id="pv">${o.print_progress}%</span></h4><input type="range" min="0" max="100" step="5" value="${o.print_progress}" data-prog="${o.id}" style="width:100%" aria-label="התקדמות ההדפסה"></div>`;
+  if(st==='finishing')return box('ניקוי והרכבה',`כשהמודל מוכן, לוחצים על הכפתור והסטודנט מקבל מייל.`,m()+fail);
+  if(st==='ready')return box('מוכן לאיסוף','מסמנים כשהמודל נמסר לסטודנט.',m());
+  if(st==='shipped')return box('בדרך לסטודנט','מסמנים כשהמשלוח הגיע.',m());
+  if(st==='failed')return box('ממתינים לסטודנט',`הסטודנט קיבל הודעה על התקלה ועל מועד חדש (${fmtD(o.ready_date)}). ההזמנה תחזור לתור אחרי אישור.`);
+  return box(ST[st]||'','אין מה לעשות.')}
 /* טופס ההצעה הסופית: הזמן והגרמים מהסלייסר. המחיר עצמו מחושב בשרת (staff_quote), כאן רק תצוגה מקדימה */
 function quotePreview(o,h,g,fx){const p=S.settings.pricing||{},sp=o.spec||{};let t=0;if(!(h>0&&g>0))return null;
   t+=Math.round(+p.open_fee||0)+Math.round(g*(+p.per_gram||0))+Math.round(h*(+p.per_hour||0));const nc=(sp.colors||['white']).length;if(nc>1)t+=(nc-1)*(+p.extra_color||0);
   if(fx>0)t+=fx;if(o.recv==='ship')t+=sp.ship_zone==='other'?(+p.ship_other||0):(+p.ship_haifa||0);t-=Math.min(o.redeem_points||0,Math.max(0,t));return t}
 function quoteForm(o,ok){const sp=o.spec||{},man=sp.fix==='team'&&sp.fix_manual;
-  return `<form class="panel" id="qform" data-oid="${o.id}" style="margin-top:12px"><h4 style="margin:0 0 8px">הצעה סופית לסטודנטית</h4>
-   <div class="grid2"><label class="field">זמן הדפסה מהסלייסר (שעות)<input class="in" name="h" type="number" step="0.1" min="0.1" required value="${o.act_hours||''}" inputmode="decimal"></label>
-   <label class="field">חומר מהסלייסר (גרם)<input class="in" name="g" type="number" step="1" min="1" required value="${o.act_grams||''}" inputmode="numeric"></label>
+  return `<form id="qform" data-oid="${o.id}" style="margin-top:12px">
+   <div class="grid2"><label class="field">זמן הדפסה (שעות)<input class="in" name="h" type="number" step="0.1" min="0.1" required value="${o.act_hours||''}" inputmode="decimal"></label>
+   <label class="field">משקל (גרם)<input class="in" name="g" type="number" step="1" min="1" required value="${o.act_grams||''}" inputmode="numeric"></label>
    <label class="field">מוכן עד<input class="in" name="d" type="date" required value="${o.ready_date||o.due_date||''}" min="${new Date().toISOString().slice(0,10)}"></label>
-   ${man?`<label class="field">תיקון ידני (₪)<input class="in" name="f" type="number" step="1" min="0" value="${o.fix_price||''}"></label>`:''}</div>
-   <label class="field">הערה לסטודנטית (לא חובה)<input class="in" name="n" maxlength="200" value="${esc(o.staff_note||'')}" placeholder="למשל: הגג מודפס בנפרד ומורכב"></label>
-   <div class="msg" id="qprev">${o.est_price?`ההערכה בהזמנה: ${o.est_price} ₪`:''}</div>
-   <button class="btn" type="submit" ${ok?'':'disabled title="קודם מסמנים את כל צעדי ההכנה"'}>${o.status==='unpaid'?'עדכון ההצעה':'שליחת הצעה סופית לסטודנטית'}</button></form>`}
+   ${man?`<label class="field">מחיר התיקון (₪)<input class="in" name="f" type="number" step="1" min="0" required value="${o.fix_price||''}"></label>`:''}</div>
+   <label class="field" style="margin-top:10px">הערה לסטודנט (לא חובה)<input class="in" name="n" maxlength="200" value="${esc(o.staff_note||'')}" placeholder="למשל: הגג מודפס בנפרד ומורכב"></label>
+   <div class="msg" id="qprev">${o.est_price?`הסטודנט ראה הערכה של ${o.est_price} ₪`:'ממלאים זמן ומשקל, והמחיר מחושב כאן'}</div>
+   <button class="btn" type="submit" style="margin-top:12px">${o.status==='unpaid'?'שליחת המחיר החדש':'שליחת המחיר לסטודנט'}</button></form>`}
 /* ---------- views ---------- */
 function shell(body){
+  const dw=$('#drawer'), keep = dw&&dw.firstChild ? {id:S.shown, y:dw.scrollTop, more:!!($('#dmore')||{}).open, fail:$('#failf')&&!$('#failf').classList.contains('hide'),
+    f:[...dw.querySelectorAll('#qform [name],#failf [name],#snote')].filter(x=>x.value!==x.defaultValue).map(x=>[x.id?'#'+x.id:'#'+x.form.id+' [name='+x.name+']',x.value]), a:(x=>x&&dw.contains(x)?(x.id?'#'+x.id:x.name&&x.form?'#'+x.form.id+' [name='+x.name+']':''):'')(document.activeElement)} : null; S.shown=S.open;
   const todo = S.orders.filter(o=>['quote','urgent','paywait','fix'].includes(o.status)).length;
   const admin = S.me.role==='admin';
   const tabs = [['board','היום',todo],['desk','מסירה'],['all','כל ההזמנות'],['stock','מלאי צבעים'],...(admin?[['settings','מחירים והגדרות'],['team','צוות']]:[])];
@@ -209,7 +235,7 @@ function shell(body){
    <main>${body}</main>
    <div class="scrim" data-close="1"></div><aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dtitle"></aside>`;
   document.body.classList.toggle('open', !!S.open);
-  if(S.open) $('#drawer').innerHTML = drawerHTML();
+  if(S.open){ const el=$('#drawer'); el.innerHTML = drawerHTML(); const k=keep; if(k&&k.id===S.open){ k.f.forEach(([q,v])=>{const x=el.querySelector(q); if(x) x.value=v}); if(k.more&&$('#dmore')) $('#dmore').open=true; if(k.fail) $('#failf').classList.remove('hide'); el.scrollTop=k.y; const q=$('#qform'); if(q) q.dispatchEvent(new Event('input',{bubbles:true})); if(k.a){const x=el.querySelector(k.a); x&&x.focus()} } }
 }
 function cardHTML(o){
   const r = risk(o), a = mainAction(o), cols = usedColors(o);
@@ -220,7 +246,7 @@ function cardHTML(o){
       <span>${fmtD(o.ready_date)}</span>${o.parts>1?`<span>· ${o.parts} חלקים</span>`:''}
       ${cols.map(id=>{const c=colorOf(id);return c?`<span class="sw" style="background:${c.hex}" title="${esc(c.name)}"></span>`:''}).join('')}</div>
     ${o.status==='printing'?`<div class="prog" aria-label="התקדמות הדפסה ${o.print_progress}%"><i style="width:${o.print_progress}%"></i></div>`:''}
-    ${a?`<div class="act"><button class="btn sm ${a[2]||''}" data-main="${o.id}" ${a[3]?'disabled title="קודם מסמנים את כל צעדי ההכנה"':''}>${a[0]}</button></div>`:''}
+    ${a?`<div class="act"><button class="btn sm ${a[2]||''}" data-main="${o.id}">${a[0]}</button></div>`:['quote','prep'].includes(o.status)?(()=>{const L=steps(o),c=curStep(o);return `<div class="act"><button class="btn sm" data-open="${o.id}">${c?`המשך, שלב ${c+1} מתוך ${L.length}`:'התחלת ההכנה'}</button></div>`})():''}
   </div>`;
 }
 function boardView(){
@@ -233,7 +259,7 @@ function boardView(){
     const note = c.id==='queue'&&hours ? `<span>כ-${Math.round(hours)} שעות · ${(hours/cap).toFixed(1)} ימי מדפסת</span>` : `<span>${list.length||''}</span>`;
     return `<section class="col" aria-label="${c.t}"><h3>${c.t}${note}</h3>
       ${list.map(cardHTML).join('') || `<div class="empty">${c.id==='todo'?'אין מה לאשר כרגע':'אין הזמנות'}</div>`}
-      ${c.id==='todo'&&unpaid?`<p class="foot">${unpaid} ${unpaid>1?'הזמנות ממתינות':'הזמנה ממתינה'} לתשלום מהסטודנטיות. <button data-tab="all">לרשימה</button></p>`:''}
+      ${c.id==='todo'&&unpaid?`<p class="foot">${unpaid} ${unpaid>1?'הזמנות ממתינות':'הזמנה ממתינה'} לתשלום. <button data-tab="all">לרשימה</button></p>`:''}
     </section>`}).join('')}</div>`;
 }
 function deskView(){
@@ -245,14 +271,14 @@ function deskView(){
 function allView(){
   const q = S.q.trim();
   const list = S.orders.filter(o=>!q || String(o.id).includes(q) || (o.name||'').includes(q) || (o.student?.full_name||'').includes(q) || (o.student?.email||'').includes(q));
-  return `<div class="bar"><h1>כל ההזמנות</h1><span class="sp"></span><input class="in" id="allq" placeholder="חיפוש לפי מספר, שם או סטודנטית" value="${esc(S.q)}" style="width:280px"></div>
-  <div class="panel" style="padding:4px 8px"><table><thead><tr><th>#</th><th>הזמנה</th><th>סטודנטית</th><th>מצב</th><th>מועד</th><th>סכום</th></tr></thead><tbody>
+  return `<div class="bar"><h1>כל ההזמנות</h1><span class="sp"></span><input class="in" id="allq" placeholder="חיפוש לפי מספר, שם או סטודנט" value="${esc(S.q)}" style="width:280px"></div>
+  <div class="panel" style="padding:4px 8px"><table><thead><tr><th>#</th><th>הזמנה</th><th>סטודנט</th><th>מצב</th><th>מועד</th><th>סכום</th></tr></thead><tbody>
   ${list.map(o=>`<tr data-open="${o.id}" style="cursor:pointer"><td>${o.id}</td><td>${esc(o.name)}</td><td>${esc(o.student?.full_name||o.student?.email||'')}</td><td>${ST[o.status]}</td><td>${fmtD(o.ready_date)}</td><td>${o.price} ₪</td></tr>`).join('') || '<tr><td colspan="6" class="empty">אין הזמנות</td></tr>'}
   </tbody></table></div>`;
 }
 function stockView(){
   const out = S.colors.filter(c=>!c.in_stock).length;
-  return `<div class="bar"><h1>מלאי צבעים</h1><span class="sub">${out?`${out} ${out>1?'צבעים חסרים':'צבע חסר'}. הסטודנטיות רואות ${out>1?'אותם':'אותו'} מעומעם ולא יכולות לבחור ${out>1?'בהם':'בו'}.`:'כל הצבעים במלאי. צבע שמסמנים כחסר נעלם מהבחירה של הסטודנטיות.'}</span></div>
+  return `<div class="bar"><h1>מלאי צבעים</h1><span class="sub">${out?`${out} ${out>1?'צבעים חסרים':'צבע חסר'}. הסטודנטים רואים ${out>1?'אותם':'אותו'} מעומעם ולא יכולים לבחור ${out>1?'בהם':'בו'}.`:'כל הצבעים במלאי. צבע שמסמנים כחסר נעלם מהבחירה של הסטודנטים.'}</span></div>
   <div class="panel"><div class="grid2">${S.colors.map(c=>`
     <div class="color ${c.in_stock?'':'out'}"><span class="sw" style="background:${c.hex}"></span><span class="nm">${esc(c.name)}<br><span class="sub">${esc(c.family)}</span></span>
     <button class="sw2" role="switch" aria-checked="${c.in_stock}" aria-label="${esc(c.name)} במלאי" data-stock="${c.id}"></button></div>`).join('')}</div></div>`;
@@ -271,7 +297,7 @@ function settingsView(){
    <label class="field">ימים<input class="in" data-set="pickup.days" value="${esc(k.days)}"></label>
    <label class="field">שעות<input class="in" data-set="pickup.hours" value="${esc(k.hours)}"></label>
    <label class="field">קישור תשלום בביט<input class="in" dir="ltr" data-set="bit.link" value="${esc(b.link||'')}" placeholder="https://..."></label></div>
-   <p class="sub">כל עוד אין קישור ביט אישי, הסטודנטיות רואות קוד לדוגמה.</p></div>`;
+   <p class="sub">כל עוד אין קישור ביט אישי, הסטודנטים רואים קוד לדוגמה.</p></div>`;
 }
 async function teamView(){
   const [{data:staff},{data:inv}] = await Promise.all([
@@ -290,44 +316,37 @@ async function teamView(){
 }
 function drawerHTML(){
   const o = S.orders.find(x=>x.id===S.open); if(!o) return '';
-  const a = mainAction(o), sp=o.spec||{}, bodies=sp.bodies||[], cols=usedColors(o);
+  const sp=o.spec||{}, bodies=sp.bodies||[], cols=usedColors(o);
   const tex = {}; bodies.forEach(b=>{ if(b.texture&&b.texture!=='smooth') (tex[b.texture]=tex[b.texture]||[]).push(b.name) });
-  const canFail = ['queued','prep','printing','finishing'].includes(o.status);
-  return `<div class="dh"><div><div class="sub">#${o.id} · ${ST[o.status]}</div><h2 id="dtitle" style="font-size:20px;margin:2px 0 0">${esc(o.name)}</h2></div><button class="x" data-close="1" aria-label="סגירה">✕</button></div>
-  ${o.status==='failed'?`<div class="msg err">הסטודנטית קיבלה הודעה על התקלה ומועד חדש (${fmtD(o.ready_date)}). ההזמנה תחזור לתור כשתאשר.</div>`:''}
-  <div class="act" style="display:flex;gap:8px;flex-wrap:wrap">${a?`<button class="btn ${a[2]||''}" data-main="${o.id}" ${a[3]?'disabled':''}>${a[0]}</button>`:''}
-   ${o.print_file_path?`<button class="btn sec" data-pfile="${o.id}">הורדת קובץ להדפסה (${/\.gz$/.test(o.print_file_path)?'OBJ':'3MF'})</button>`:''}${o.file_path?`<button class="btn sec" data-file="${o.id}">${o.print_file_path?'הקובץ המקורי':'הורדת הקובץ'}</button>`:''}
-   ${canFail?`<button class="btn sec" data-failopen="1">דיווח על תקלה</button>`:''}</div>
+  return `<div class="dh"><div><h2 id="dtitle" style="font-size:20px;margin:0">${esc(o.name)}</h2><div class="sub" style="margin-top:2px">#${o.id} · ${esc(o.student?.full_name||'')} · מוכן עד ${fmtD(o.ready_date)}</div></div><button class="x" data-close="1" aria-label="סגירה">✕</button></div>
+  ${nowHTML(o)}
   <form id="failf" class="panel hide" style="margin-top:12px"><h4 style="margin:0 0 8px">תקלה בהדפסה</h4>
    <div class="grid2"><label class="field">מועד חדש<input class="in" type="date" name="d" required min="${new Date().toISOString().slice(0,10)}"></label>
-   <label class="field">מה קרה (יוצג לסטודנטית)<input class="in" name="n" maxlength="200" placeholder="למשל: ההדפסה התנתקה מהמשטח"></label></div>
-   <div style="margin-top:10px;display:flex;gap:8px"><button class="btn warn" type="submit">שליחה לסטודנטית</button><button class="btn sec" type="button" data-failopen="0">ביטול</button></div></form>
-  ${o.status==='printing'?`<div class="blk"><h4>התקדמות ההדפסה: <span id="pv">${o.print_progress}%</span></h4><input type="range" min="0" max="100" step="5" value="${o.print_progress}" data-prog="${o.id}" style="width:100%" aria-label="התקדמות ההדפסה"></div>`:''}
-  ${o.status==='queued'?`<div class="msg">הקובץ כבר הוכן ב-Bambu Studio בשלב התמחור. פותחים את הפרויקט השמור ושולחים למדפסת.</div>`:''}
-  ${['quote','prep'].includes(o.status)?(()=>{const it=prepItems(o),ch=o.prep_checks||{},done=it.filter(x=>ch[x[0]]).length;return `<div class="blk"><h4>הכנה ב-<bdi>Bambu Studio</bdi> · <bdi>${done} מתוך ${it.length}</bdi></h4>${it.map(x=>`<button class="chk ${ch[x[0]]?'on':''}" data-chk="${x[0]}" aria-pressed="${!!ch[x[0]]}"><i aria-hidden="true">${ch[x[0]]?'✓':''}</i><span>${x[1]}${x[2]?`<small>${x[2]}</small>`:''}</span></button>`).join('')}${done<it.length?`<p class="sub" style="margin:6px 0 0">${o.status==='quote'?'"שליחת הצעה סופית" נפתחת':'"נשלח למדפסת" נפתח'} אחרי שכל הצעדים מסומנים.</p>`:''}</div>${o.status==='quote'?quoteForm(o,done===it.length):''}`})():''}
-  ${o.status==='unpaid'&&o.quoted_at?`<div class="msg">נשלחה הצעה סופית: <b>${o.price} ₪</b> · מוכן ${fmtD(o.ready_date)}${o.est_price?` <span class="sub">(ההערכה הייתה ${o.est_price} ₪)</span>`:''}. ממתינה לאישור ותשלום של הסטודנטית.</div><details style="margin-top:8px"><summary class="sub">עדכון ההצעה</summary>${quoteForm(o,true)}</details>`:''}
-  <div class="blk"><h4>פרטים</h4><div class="kv">
-   <b>סטודנטית</b><span>${esc(o.student?.full_name||'')} <span class="sub" dir="ltr">${esc(o.student?.email||'')}</span></span>
+   <label class="field">מה קרה (הסטודנט יראה את זה)<input class="in" name="n" maxlength="200" placeholder="למשל: ההדפסה התנתקה מהמשטח"></label></div>
+   <div style="margin-top:10px;display:flex;gap:8px"><button class="btn warn" type="submit">שליחה לסטודנט</button><button class="btn sec" type="button" data-failopen="0">ביטול</button></div></form>
+  <details class="more" id="dmore"><summary>כל פרטי ההזמנה</summary>
+  <div class="blk" style="margin-top:4px"><h4>פרטים</h4><div class="kv">
+   <b>סטודנט</b><span>${esc(o.student?.full_name||'')} <span class="sub" dir="ltr">${esc(o.student?.email||'')}</span></span>
    <b>טלפון</b><span>${o.student?.phone?`<a href="tel:${esc(o.student.phone)}" dir="ltr">${esc(o.student.phone)}</a>`:'—'}</span>
    <b>מועד</b><span>${fmtD(o.ready_date)}${o.due_date&&o.due_date!==o.ready_date?` <span class="sub">(התבקש ${fmtD(o.due_date)})</span>`:''}</span>
    <b>קבלה</b><span>${o.recv==='ship'?'משלוח · '+esc(o.ship_address||'כתובת לא נמסרה'):'איסוף מהטכניון'}</span>
    <b>קנה מידה</b><span>${o.scale?'1:'+o.scale:'—'}${o.parts>1?` · ${o.parts} חלקים`:''}</span>
    <b>הערכה</b><span>${o.est_grams?`כ-${o.est_grams} גרם`:''}${o.est_hours?` · כ-${Math.round(o.est_hours)} שעות`:''}</span>
    <b>קובץ</b><span dir="ltr" style="text-align:end">${esc(o.file_name||'—')}</span></div></div>
-  ${(sp.summary&&sp.summary.length)||sp.crop||sp.deleted||(sp.layers&&sp.layers.length)?`<div class="blk"><h4>מה הסטודנטית בחרה</h4>${(sp.summary||[]).map(r=>`<div class="ev"><b>${esc(r[0])}</b>: ${esc(r[1])}</div>`).join('')}${sp.layers&&sp.layers.length?`<div class="ev"><b>שכבות להדפסה</b>: ${sp.layers.map(esc).join(', ')}</div>`:''}${sp.crop?'<div class="ev"><b>גבול הדפסה</b>: סומן גבול, ומה שמחוצה לו לא מודפס</div>':''}${sp.deleted?`<div class="ev"><b>פרטים שנמחקו</b>: ${sp.deleted} פעולות מחיקה בקובץ</div>`:''}${sp.site?`<div class="ev"><b>ספריית אתרים</b>: ${esc(sp.site.name)} · 1:${sp.site.scale} · ${sp.site.w} × ${sp.site.h} מ׳ · ${sp.site.buildings} מבנים${sp.site.guessed?` (ל-${sp.site.guessed} מספר הקומות לא אומת)`:''} · <a href="https://www.openstreetmap.org/?mlat=${+sp.site.lat}&mlon=${+sp.site.lng}#map=17/${+sp.site.lat}/${+sp.site.lng}" target="_blank" rel="noopener">במפה</a></div>`:''}${sp.fix_pieces?`<div class="ev"><b>תיקון קובץ</b>: האתר עיבה ${sp.fix_pieces} חלקים דקים ל-1 מ״מ. התיקון כבר בקובץ ההדפסה</div>`:''}${sp.fix==='team'?`<div class="ev"><b>תיקון קובץ</b>: ${sp.fix_manual?'ידני, בהצעת מחיר':'אוטומטי'}</div>`:''}<p class="sub" style="margin:6px 0 0">הקובץ שמור כמו שהועלה. החיתוך, המחיקות והתיקונים מתוארים כאן.</p></div>`:''}
+  ${(sp.summary&&sp.summary.length)||sp.crop||sp.deleted||(sp.layers&&sp.layers.length)?`<div class="blk"><h4>מה הסטודנט בחר</h4>${(sp.summary||[]).map(r=>`<div class="ev"><b>${esc(r[0])}</b>: ${esc(r[1])}</div>`).join('')}${sp.layers&&sp.layers.length?`<div class="ev"><b>שכבות להדפסה</b>: ${sp.layers.map(esc).join(', ')}</div>`:''}${sp.crop?'<div class="ev"><b>גבול הדפסה</b>: סומן גבול, ומה שמחוצה לו לא מודפס</div>':''}${sp.deleted?`<div class="ev"><b>פרטים שנמחקו</b>: ${sp.deleted} פעולות מחיקה בקובץ</div>`:''}${sp.site?`<div class="ev"><b>ספריית אתרים</b>: ${esc(sp.site.name)} · 1:${sp.site.scale} · ${sp.site.w} × ${sp.site.h} מ׳ · ${sp.site.buildings} מבנים${sp.site.guessed?` (ל-${sp.site.guessed} מספר הקומות לא אומת)`:''} · <a href="https://www.openstreetmap.org/?mlat=${+sp.site.lat}&mlon=${+sp.site.lng}#map=17/${+sp.site.lat}/${+sp.site.lng}" target="_blank" rel="noopener">במפה</a></div>`:''}${sp.fix_pieces?`<div class="ev"><b>תיקון קובץ</b>: האתר עיבה ${sp.fix_pieces} חלקים דקים ל-1 מ״מ. התיקון כבר בקובץ ההדפסה</div>`:''}${sp.fix==='team'?`<div class="ev"><b>תיקון קובץ</b>: ${sp.fix_manual?'ידני, בהצעת מחיר':'אוטומטי'}</div>`:''}<p class="sub" style="margin:6px 0 0">הקובץ שמור כמו שהועלה. החיתוך, המחיקות והתיקונים מתוארים כאן.</p></div>`:''}
   <div class="blk"><h4>צבעים לטעינה במדפסת</h4>${cols.length?cols.map((id,i)=>{const c=colorOf(id);return `<div class="slot"><b>שקע ${i+1}</b><span class="sw" style="background:${c?c.hex:'#ccc'}"></span>${esc(c?c.name:id)}${c&&!c.in_stock?' <span class="tag red">חסר במלאי</span>':''}</div>`}).join(''):'<p class="sub">צבע אחד, לבן כברירת מחדל.</p>'}
    ${bodies.length>1?`<details style="margin-top:6px"><summary class="sub">צבע לכל גוש (${bodies.length})</summary>${bodies.map(b=>{const c=colorOf(b.color);return `<div class="ev"><span class="sw" style="background:${c?c.hex:'#ccc'}"></span> ${esc(b.name)}${b.texture&&b.texture!=='smooth'?' · '+esc(texName(b.texture)):''}</div>`}).join('')}</details>`:''}</div>
   ${Object.keys(tex).length?`<div class="blk"><h4>טקסטורות</h4>${Object.entries(tex).map(([t,n])=>{const f=sp.fuzzy&&sp.fuzzy[t],rl=t==='stone'&&sp.relief&&sp.relief.stone;return `<div class="ev"><b>${esc(texName(t))}</b>: ${n.map(esc).join(', ')}${f?`<div class="sub" style="margin:2px 0 0">Fuzzy Skin: עובי ${f.th} מ״מ · מרחק נקודות ${f.pd} מ״מ · ${f.mode==='holes'?'Contour and hole':'Contour'}</div>`:''}${rl?`<div class="sub" style="margin:2px 0 0">תבליט בתוך הקובץ: אבן ${rl.pd} מ״מ · עומק ${rl.th} מ״מ</div>`:''}</div>`}).join('')}</div>`:''}
   ${sp.plot?`<div class="blk"><h4>מגרש ההתערבות</h4><div class="ev">${esc(sp.plot.summary||'')}</div></div>`:''}
   <div class="blk"><h4>חיוב</h4><table><tbody>${(o.lines||[]).map(l=>`<tr><td>${esc(l[0])}</td><td style="text-align:end;white-space:nowrap">${l[2]==='tbd'?'ייקבע':l[2]==='quote'?'הצעת מחיר':l[1]+' ₪'}</td></tr>`).join('')}
    <tr><th>סה״כ</th><th style="text-align:end">${o.price} ₪</th></tr></tbody></table>
-   ${o.paid_at?`<p class="sub">הסטודנטית דיווחה על תשלום ב-${fmtT(o.paid_at)}</p>`:''}</div>
+   ${o.paid_at?`<p class="sub">הסטודנט דיווח על תשלום ב-${fmtT(o.paid_at)}</p>`:''}</div>
   <div class="blk"><h4>הערה פנימית</h4><textarea class="in" id="snote" rows="2" style="width:100%" placeholder="רק הצוות רואה">${esc(o.staff_note||'')}</textarea><button class="btn sec sm" data-savenote="${o.id}" style="margin-top:6px">שמירת הערה</button></div>
   ${o.product_rating||o.app_rating?`<div class="blk"><h4>משוב</h4><div class="kv">${o.product_rating?`<b>המודל</b><span>${'★'.repeat(o.product_rating)}</span>`:''}${o.app_rating?`<b>השירות</b><span>${'★'.repeat(o.app_rating)}</span>`:''}${o.app_feedback?`<b>הערה</b><span>${esc(o.app_feedback)}</span>`:''}</div></div>`:''}
-  <div class="blk"><h4>היסטוריה</h4>${S.events.map(e=>`<div class="ev">${fmtT(e.at)} · ${esc(e.kind==='status'?e.note.replace(/\w+/g,w=>ST[w]||w):e.kind==='created'?'ההזמנה נוצרה'+(e.note?' · '+e.note:''):e.note||e.kind)}</div>`).join('')||'<p class="sub">—</p>'}</div>`;
+  <div class="blk"><h4>היסטוריה</h4>${S.events.map(e=>`<div class="ev">${fmtT(e.at)} · ${esc(e.kind==='status'?e.note.replace(/\w+/g,w=>ST[w]||w):e.kind==='created'?'ההזמנה נוצרה'+(e.note?' · '+e.note:''):e.note||e.kind)}</div>`).join('')||'<p class="sub">—</p>'}</div></details>`;
 }
 async function openOrder(id){
-  S.open = id;
+  if(S.open!==id) S.step=null; S.open = id;
   const {data} = await sb.from('order_events').select('*').eq('order_id', id).order('at',{ascending:false});
   S.events = data||[]; render();
   setTimeout(()=>{const x=$('#drawer .x'); x&&document.activeElement===document.body&&x.focus()},0);
@@ -375,7 +394,7 @@ document.addEventListener('submit', async e=>{
     if(!(h>0&&g>0&&d)) return toast('צריך למלא זמן, גרמים ומועד'); f.querySelector('button[type=submit]').disabled=true;
     const {data,error}=await sb.rpc('staff_quote',{oid,hours:h,grams:g,ready:d,fixp:fx,note:f.n.value.trim()||null});
     if(error){ f.querySelector('button[type=submit]').disabled=false; return toast('ההצעה לא נשלחה: '+error.message) }
-    const mailed=await notify(oid,'quote'); toast(mailed?`נשלחה הצעה סופית של ${data} ₪, ונשלח מייל לסטודנטית`:`ההצעה נשמרה (${data} ₪), אבל המייל לא נשלח`); await load(); if(S.open) await openOrder(S.open); return }
+    const mailed=await notify(oid,'quote'); toast(mailed?`נשלח מחיר סופי של ${data} ₪, ונשלח מייל לסטודנט`:`ההצעה נשמרה (${data} ₪), אבל המייל לא נשלח`); await load(); if(S.open) await openOrder(S.open); return }
   if(e.target.id==='loginf'){ e.preventDefault();
     const email = e.target.e.value.trim();
     const {error} = await sb.auth.signInWithOtp({email, options:{emailRedirectTo: location.origin+location.pathname, shouldCreateUser:true}});
@@ -387,7 +406,7 @@ document.addEventListener('submit', async e=>{
     const {data} = await sb.auth.getSession(); onSession(data.session);
   }
   if(e.target.id==='failf'){ e.preventDefault();
-    const fid=S.open; if(await act('staff_fail',{oid:fid,new_date:e.target.d.value,note:e.target.n.value||'תקלה בהדפסה'},'התקלה נרשמה')){ if(await notify(fid,'failed')) toast('נשלח מייל לסטודנטית על התקלה והמועד החדש') }
+    const fid=S.open; if(await act('staff_fail',{oid:fid,new_date:e.target.d.value,note:e.target.n.value||'תקלה בהדפסה'},'התקלה נרשמה')){ if(await notify(fid,'failed')) toast('נשלח מייל לסטודנט על התקלה והמועד החדש') }
   }
 });
 document.addEventListener('click', async e=>{
@@ -401,10 +420,10 @@ document.addEventListener('click', async e=>{
   if(d.open){ return openOrder(+d.open) }
   if(d.pick){ S.q=d.pick; return render() }
   if(d.failopen!==undefined){ $('#failf').classList.toggle('hide', d.failopen==='0'); if(d.failopen!=='0') $('#failf [name=d]').focus(); return }
-  if(d.chk){ const o=S.orders.find(x=>x.id===S.open); if(!o) return; const ch={...(o.prep_checks||{})}; ch[d.chk]=!ch[d.chk]; const {error}=await sb.from('orders').update({prep_checks:ch}).eq('id',o.id); if(error) return toast('לא נשמר'); o.prep_checks=ch; return render() }
+  if(d.step!==undefined){ S.step=+d.step; return render() }
+  if(d.done){ const o=S.orders.find(x=>x.id===S.open); if(!o) return; const k='s_'+d.done, ch={...(o.prep_checks||{})}; ch[k]=!ch[k]; t.disabled=true; const {error}=await sb.from('orders').update({prep_checks:ch}).eq('id',o.id); if(error){ t.disabled=false; return toast('לא נשמר') } o.prep_checks=ch; S.step=null; return render() }
   if(d.pfile){ const o=S.orders.find(x=>x.id===+d.pfile); toast('מורידים את הקובץ…'); const {data,error}=await sb.storage.from('models').download(o.print_file_path); if(error) return toast('הקובץ לא נמצא');
-    const gz=/\.gz$/.test(o.print_file_path), raw=gz?fflate.gunzipSync(new Uint8Array(await data.arrayBuffer())):data; const u=URL.createObjectURL(raw instanceof Blob?raw:new Blob([raw])); const a=document.createElement('a'); a.href=u; a.download=`order-${o.id}_1-${o.scale||1}.${gz?'obj':'3mf'}`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000);
-    const ch={...(o.prep_checks||{}),file:true}; if(o.status==='prep'&&!(o.prep_checks||{}).file){ await sb.from('orders').update({prep_checks:ch}).eq('id',o.id); o.prep_checks=ch; render() } return }
+    const gz=/\.gz$/.test(o.print_file_path), raw=gz?fflate.gunzipSync(new Uint8Array(await data.arrayBuffer())):data; const u=URL.createObjectURL(raw instanceof Blob?raw:new Blob([raw])); const a=document.createElement('a'); a.href=u; a.download=`order-${o.id}_1-${o.scale||1}.${gz?'obj':'3mf'}`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); return }
   if(d.file){ const o=S.orders.find(x=>x.id===+d.file);
     if(/\.gz$/.test(o.file_path)){ toast('מורידים את הקובץ…'); const {data,error}=await sb.storage.from('models').download(o.file_path); if(error) return toast('הקובץ לא נמצא');
       const raw=fflate.gunzipSync(new Uint8Array(await data.arrayBuffer())); const u=URL.createObjectURL(new Blob([raw])); const a=document.createElement('a'); a.href=u; a.download=o.file_name||('order-'+o.id); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); return }
@@ -414,7 +433,7 @@ document.addEventListener('click', async e=>{
   if(d.savesettings){
     const groups={}; document.querySelectorAll('[data-set]').forEach(i=>{const [g,k]=i.dataset.set.split('.'); groups[g]=groups[g]||{...(S.settings[g]||{})}; groups[g][k]= i.type==='number' ? (i.value===''?null:+i.value) : (i.value.trim()||null)});
     const rows = Object.entries(groups).map(([key,value])=>({key,value,updated_at:new Date().toISOString()}));
-    const {error}=await sb.from('settings').upsert(rows); toast(error?'לא נשמר: '+error.message:'ההגדרות נשמרו. הסטודנטיות יראו אותן מיד'); if(!error) load(); return }
+    const {error}=await sb.from('settings').upsert(rows); toast(error?'לא נשמר: '+error.message:'ההגדרות נשמרו. הסטודנטים יראו אותן מיד'); if(!error) load(); return }
   if(d.invite){ const em=$('#invmail').value.trim().toLowerCase(); if(!/^\S+@\S+\.\S+$/.test(em)) return toast('מייל לא תקין');
     const role=$('#invrole').value;
     const {data:ex}=await sb.from('profiles').select('id').ilike('email',em).maybeSingle();
@@ -428,7 +447,7 @@ document.addEventListener('keydown', e=>{
   if((e.key==='Enter'||e.key===' ') && e.target.matches('.card[data-open]')){ e.preventDefault(); openOrder(+e.target.dataset.open) }
 });
 document.addEventListener('input', e=>{
-  if(e.target.closest&&e.target.closest('#qform')){ const f=e.target.closest('#qform'), o=S.orders.find(x=>x.id===+f.dataset.oid), v=o&&quotePreview(o,+f.h.value,+f.g.value,f.f?+f.f.value:0), el=$('#qprev'); if(el) el.innerHTML=v==null?(o.est_price?`ההערכה בהזמנה: ${o.est_price} ₪`:''):`מחיר סופי: <b>${v} ₪</b>${o.est_price?` · ההערכה בהזמנה: ${o.est_price} ₪ (${v>=o.est_price?'+':''}${v-o.est_price} ₪)`:''}` }
+  if(e.target.closest&&e.target.closest('#qform')){ const f=e.target.closest('#qform'), o=S.orders.find(x=>x.id===+f.dataset.oid), v=o&&quotePreview(o,+f.h.value,+f.g.value,f.f?+f.f.value:0), el=$('#qprev'); if(el) el.innerHTML=v==null?(o.est_price?`הסטודנט ראה הערכה של ${o.est_price} ₪`:'ממלאים זמן ומשקל, והמחיר מחושב כאן'):`מחיר סופי: <b>${v} ₪</b>${o.est_price?` · הסטודנט ראה הערכה של ${o.est_price} ₪ (${v>=o.est_price?'+':''}${v-o.est_price} ₪)`:''}` }
   if(e.target.id==='deskq'){ S.q=e.target.value.replace(/\D/g,''); const pos=e.target.selectionStart; render(); const i=$('#deskq'); if(i){i.focus();i.setSelectionRange(pos,pos)} }
   if(e.target.id==='allq'){ S.q=e.target.value; render(); const i=$('#allq'); if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)} }
   if(e.target.dataset.prog){ $('#pv').textContent=e.target.value+'%' }
@@ -440,7 +459,7 @@ document.addEventListener('change', async e=>{
 sb.auth.getSession().then(({data})=>{
   /* a link from an older email leaves an error in the address; clear it, and explain only if the sign-in really failed */
   const h=new URLSearchParams(location.hash.slice(1)),err=h.get('error_code');
-  if(err){history.replaceState(null,'',location.pathname); if(!data.session){S.user=null;loginView(err==='otp_expired'?'הקישור במייל כבר שומש או שפג תוקפו. שלחי קוד חדש.':'הכניסה לא הצליחה. נסי שוב.',true);return}}
+  if(err){history.replaceState(null,'',location.pathname); if(!data.session){S.user=null;loginView(err==='otp_expired'?'הקישור במייל כבר שומש או שפג תוקפו. צריך לשלוח קוד חדש.':'הכניסה לא הצליחה. אפשר לנסות שוב.',true);return}}
   onSession(data.session)});
 sb.auth.onAuthStateChange((ev, session)=>{ if((ev==='SIGNED_IN'&&!S.user)||ev==='SIGNED_OUT') setTimeout(()=>onSession(session),0) });
 </script>

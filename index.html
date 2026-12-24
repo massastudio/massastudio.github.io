@@ -370,7 +370,7 @@ function fzDraw(){if(!window.M3||!M3.fzSwatch)return;['rough','concrete','stone'
 const selCommonColor=k=>{const B=aBodies().filter(b=>lk(b.id).t===k);return B.length?lk(B[0].id).c:'white'};
 /* התאמת המרקם (Fuzzy Skin של Bambu Studio): עומק ומרחק בין הבליטות, במ״מ של ההדפסה */
 const FZD={rough:{th:0.1,pd:0.2,mode:'contour'},concrete:{th:0.25,pd:0.4,mode:'contour'}};
-const fzOf=k=>{const a=S.a;a.fz=a.fz||{};if(k==='stone'){if(!a.fz.stone||!a.fz.stone.set)a.fz.stone=stoneDef();return a.fz.stone}if(!a.fz[k])a.fz[k]={...FZD[k]};return a.fz[k]};
+const fzOf=k=>{const a=S.a;a.fz=a.fz||{};if(k==='stone'){if(!a.fz.stone||!a.fz.stone.set)a.fz.stone=stoneDef();else if(a.fz.stone.sc&&a.fz.stone.sc!==a.scale){const s=a.fz.stone;s.pd=Math.min(6,Math.max(1.6,Math.round(s.pd*s.sc/a.scale*10)/10));s.sc=a.scale}return a.fz.stone}if(!a.fz[k])a.fz[k]={...FZD[k]};return a.fz[k]};
 /* אבן: תבליט אמיתי שנחרט בקירות (relief.js). ברירת המחדל היא אבן של כ-35 ס״מ במציאות, ולא פחות מ-1.6 מ״מ בהדפסה, כדי שהמישקים ייצאו */
 const stoneDef=()=>({th:0.4,pd:Math.min(6,Math.max(1.6,Math.round(3500/(S.a.scale||200))/10))});
 function reliefOf(b){const a=S.a;if(!a.model||!b||!b.tris||!window.MASSARelief)return null;const f=fzOf('stone'),k=(MASSAEngine.UNIT_MM[a.model.units]||1)/a.scale,B=aBodies();
@@ -986,11 +986,11 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-par
  if(ds.receipt){S.toast='הקבלה נשלחה למייל שלך';render();return}
  if(ds.copy){try{navigator.clipboard.writeText(ds.copy).then(()=>{S.toast='הקוד הועתק · 20 נקודות על כל חבר';render()},()=>{S.toast='הקוד: '+ds.copy;render()})}catch(err){S.toast='הקוד: '+ds.copy;render()}return}
 });
-document.addEventListener('input',e=>{const z=e.target.dataset&&e.target.dataset.fz;if(!z)return;const[k,p]=z.split('|'),v=Math.round(+e.target.value*100)/100;fzOf(k)[p]=v;if(k==='stone'){const f=S.a.fz.stone;f.set=true;f[p]=v;const l=document.getElementById(`fzv-stone-${p}`),m=document.getElementById('fzsum-stone');if(l)l.textContent=v+' מ״מ';if(m)m.textContent=stoneSum(f);fzDraw();return}const l=document.getElementById(`fzv-${k}-${p}`);if(l)l.textContent=v+' מ״מ';{const f=fzOf(k),m=document.getElementById('fzsum-'+k);if(m)m.textContent=`עומק ${f.th} מ״מ · מרחק ${f.pd} מ״מ${f.mode==='holes'?' · גם בחורים':''}`}if(window.M3&&M3.setFz){M3.setFz(S.a.fz);fzDraw()}});
+document.addEventListener('input',e=>{const z=e.target.dataset&&e.target.dataset.fz;if(!z)return;const[k,p]=z.split('|'),v=Math.round(+e.target.value*100)/100;fzOf(k)[p]=v;if(k==='stone'){const f=S.a.fz.stone;f.set=true;f.sc=S.a.scale;f[p]=v;const l=document.getElementById(`fzv-stone-${p}`),m=document.getElementById('fzsum-stone');if(l)l.textContent=v+' מ״מ';if(m)m.textContent=stoneSum(f);fzDraw();return}const l=document.getElementById(`fzv-${k}-${p}`);if(l)l.textContent=v+' מ״מ';{const f=fzOf(k),m=document.getElementById('fzsum-'+k);if(m)m.textContent=`עומק ${f.th} מ״מ · מרחק ${f.pd} מ״מ${f.mode==='holes'?' · גם בחורים':''}`}if(window.M3&&M3.setFz){M3.setFz(S.a.fz);fzDraw()}});
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.fz){render();return}if(e.target.id==='dl'&&e.target.value){S.deadline=e.target.value;S.a.day=S.b.day=S.p.day=null;render()}});
 document.addEventListener('input',e=>{if(e.target.id==='q'){const v=e.target.value.trim(),hit=SITES.find(s=>s.includes(v));if(v&&hit&&hit!==S.b.site){S.b.site=hit;const box=document.getElementById('sites');if(box)box.innerHTML=SITES.map(x=>`<button class="chip ${S.b.site===x?'on':''}" data-site="${x}">${x}</button>`).join('')}}});
 /* חיבור לקובץ live.js (האתר האמיתי). באב-טיפוס אין לו השפעה */
-window.MASSA_HOOK={S,SC,TABOF,PR,CK,esc,fmt,fmtD,svg,leftTxt,daysLeft,add,TODAY,aLines,sum,aEst,cutPlan,aParts,aExtra,aBodies,lk,reviewRows,rInfo,usedCols,usedTex,aTotals,reliefOf,fzOf,mountLook,autoFix:()=>autoFix(),isSite,go,
+window.MASSA_HOOK={S,SC,TABOF,PR,CK,esc,fmt,fmtD,svg,leftTxt,daysLeft,add,TODAY,aLines,sum,aEst,cutPlan,aParts,aExtra,aBodies,lk,reviewRows,rInfo,usedCols,usedTex,aTotals,reliefOf,fzOf,mountLook,issues,autoFix:()=>autoFix(),isSite,go,
  get:n=>({shell,render,payA,aPayHTML})[n],
  set(n,f){if(n==='shell')shell=f;else if(n==='render')render=f;else if(n==='payA')payA=f;else if(n==='aPayHTML')aPayHTML=f}};
 render();
@@ -1013,9 +1013,9 @@ document.addEventListener('focusin',e=>{const r=e.target.closest&&e.target.close
 </script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="live.js?v=22"></script>
+<script src="live.js?v=23"></script>
 <script src="desk.js?v=20"></script>
-<script src="sitegeo.js?v=4"></script>
-<script src="site.js?v=5"></script>
+<script src="sitegeo.js?v=5"></script>
+<script src="site.js?v=6"></script>
 </body>
 </html>

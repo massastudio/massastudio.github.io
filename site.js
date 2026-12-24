@@ -99,8 +99,8 @@ const srcOf=b=>b.fl!==null?'me':src0(b),flOf=b=>b.fl!==null?b.fl:b.dr||val0(b),h
 const SRC={me:'אישור ידני',reg:'רישום ממשלתי',osm:'מפה פתוחה'};
 const F=n=>n>1?n+' קומות':'קומה אחת';
 function why(b){const s=srcOf(b);return s==='me'?'מספר הקומות אושר ידנית':s==='reg'?'לפי הרישום הממשלתי':s==='osm'?'לפי מפת OpenStreetMap':s==='diff'?`ברישום הממשלתי ${F(b.reg)}, ובמפה ${F(osmF(b))}`:s==='multi'?`במגרש כמה מבנים, ולגבוה בהם ${F(b.reg)}`:b.small?'מבנה קטן בלי נתון':'אין נתון. המספר משוער לפי השכנים'}
-/* מבנה שנחתך בגבול בין שני אריחי מפה מגיע בשני חלקים עם אותו מזהה: סופרים ועורכים אותו כמבנה אחד */
-const mates=b=>b.fid?T.B.filter(x=>x.fid===b.fid):[b],cnt=L=>new Set(L.map(b=>b.fid||'b'+b.id)).size;
+/* מבנה שנחתך בגבול בין שני אריחי מפה מגיע בשני חלקים חופפים (grp): סופרים ועורכים אותו כמבנה אחד */
+const mates=b=>T.B.filter(x=>x.grp===b.grp),cnt=L=>new Set(L.map(b=>b.grp)).size;
 function setF(b,n){mates(b).forEach(x=>{x.fl=n;keep(x)})}
 function next(from){const o=opens();if(!o.length){T.sel=null;return}const c=from?from.c:[0,0];T.sel=o.reduce((a,b)=>Math.hypot(b.c[0]-c[0],b.c[1]-c[1])<Math.hypot(a.c[0]-c[0],a.c[1]-c[1])?b:a).id}
 /* אישורים נשמרים לפי מקום, כדי ששינוי במסגרת או בקנה המידה לא ימחק אותם */

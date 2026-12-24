@@ -41,14 +41,20 @@
   /* buildings in the frame. heights: OpenMapTiles writes 5 m when the map has neither a height nor a number of floors */
   const LV = new Map(); for (let n = 1; n < 80; n++) LV.set(Math.ceil(n * 3.66 - 1e-9), n); /* OpenMapTiles writes ceil(floors * 3.66) when the map has only a number of floors */
   function buildings(tiles, fr, half, scale, hy) { hy = hy || half; const out = [], seen = new Set(), minW = 0.9 * scale / 1000;
-    tiles.forEach(({ t: [z, tx, ty], feats }) => feats.forEach((f) => { const toL = (p) => fr.to(lngOf(tx + p[0], z), latOf(ty + p[1], z)); let outer = null; const polys = []; if (f.props.hide_3d) return; /* the outline of a building whose parts are mapped one by one: the parts are used */
+    let poly = 0; tiles.forEach(({ t: [z, tx, ty], feats }, tl) => feats.forEach((f) => { const toL = (p) => fr.to(lngOf(tx + p[0], z), latOf(ty + p[1], z)); let outer = null; const polys = []; if (f.props.hide_3d) return; /* the outline of a building whose parts are mapped one by one: the parts are used */
       f.rings.forEach((r) => { const s = area(r); if (!s) return; if (outer === null) outer = Math.sign(s); if (Math.sign(s) === outer) polys.push({ o: r.map(toL), h: [] }); else if (polys.length) polys[polys.length - 1].h.push(r.map(toL)); });
       const H = +f.props.render_height || 0, base = +f.props.render_min_height || 0;
-      polys.forEach((p) => pieces(clip(p.o, half, hy), half, hy).forEach((pc) => { let o = tidy(pc, 0.05 * scale / 1000); if (o.length < 3) return; if (area(o) < 0) o.reverse(); const A = area(o); if (A < minW * minW * 1.5 || width(o) < minW) return; if (A < 0.98 * Math.abs(area(p.o)) && width(o) < 2.5 * scale / 1000) return; /* a sliver left at the frame border would snap off the print */
+      polys.forEach((p) => { poly++; pieces(clip(p.o, half, hy), half, hy).forEach((pc) => { let o = tidy(pc, 0.05 * scale / 1000); if (o.length < 3) return; if (area(o) < 0) o.reverse(); const A = area(o); if (A < minW * minW * 1.5 || width(o) < minW) return; if (A < 0.98 * Math.abs(area(p.o)) && width(o) < 2.5 * scale / 1000) return; /* a sliver left at the frame border would snap off the print */
         const k = [Math.round(o[0][0] * 2), Math.round(o[0][1] * 2), Math.round(A), Math.round(H)].join(); if (seen.has(k)) return; seen.add(k);
         const h = p.h.map((q) => tidy(clip(q, half, hy), 0.05 * scale / 1000)).filter((q) => q.length > 2 && Math.abs(area(q)) > minW * minW && width(q) > minW * 0.8 && inRing(q[0], o)).map((q) => (area(q) > 0 ? q.reverse() : q));
-        out.push({ id: out.length, fid: f.id || null, full: Math.abs(area(p.o)), o, h, A, lv: LV.get(H) || 0, known: H > 0 && Math.abs(H - 5) > 0.01, height: H, base }); })); }));
-    return out; }
+        out.push({ id: out.length, tl, poly, grp: 0, full: Math.abs(area(p.o)), o, h, A, lv: LV.get(H) || 0, known: H > 0 && Math.abs(H - 5) > 0.01, height: H, base }); }); }); }));
+    /* one building = one group. a building on the border of two map tiles comes in two overlapping pieces, and the frame can cut one into
+       parts. the id in the tiles does not help: one tile feature can hold many separate buildings */
+    const par = out.map((_, i) => i), find = (x) => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; }, bb = out.map((b) => { const q = [1e9, 1e9, -1e9, -1e9]; b.o.forEach((c) => { q[0] = Math.min(q[0], c[0]); q[1] = Math.min(q[1], c[1]); q[2] = Math.max(q[2], c[0]); q[3] = Math.max(q[3], c[1]); }); return q; }), last = new Map();
+    out.forEach((b, i) => { if (last.has(b.poly)) par[find(i)] = find(last.get(b.poly)); last.set(b.poly, i);
+      for (let j = 0; j < i; j++) { const a = out[j]; if (a.tl === b.tl || a.height !== b.height) continue; const x0 = Math.max(bb[i][0], bb[j][0]), y0 = Math.max(bb[i][1], bb[j][1]), x1 = Math.min(bb[i][2], bb[j][2]), y1 = Math.min(bb[i][3], bb[j][3]); if (x1 - x0 < 0.1 || y1 - y0 < 0.1) continue; let k = 0;
+        for (let u = 0; u < 9 && k < 3; u++) for (let v = 0; v < 9; v++) { const c = [x0 + (x1 - x0) * (u + 0.5) / 9, y0 + (y1 - y0) * (v + 0.5) / 9]; if (inRing(c, a.o) && inRing(c, b.o)) k++; } if (k > 2) par[find(i)] = find(j); } });
+    out.forEach((b, i) => { b.grp = find(i); }); return out; }
 
   /* official floor counts. the register knows a parcel, not a building: `f` is the tallest building of the parcel.
      b.reg = that count, b.regN = how many main buildings share it, b.small = a shed or annexe next to a main building */
@@ -58,7 +64,7 @@
     B.forEach((b) => { b.reg = 0; b.regN = 0; b.small = false; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; b.o.forEach((c) => { x0 = Math.min(x0, c[0]); x1 = Math.max(x1, c[0]); y0 = Math.min(y0, c[1]); y1 = Math.max(y1, c[1]); }); const s = []; for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const c = [x0 + (x1 - x0) * (i + 0.5) / 9, y0 + (y1 - y0) * (j + 0.5) / 9]; if (inRing(c, b.o) && !b.h.some((h) => inRing(c, h))) s.push(c); }
       b.c = s.length ? s.reduce((a, c) => (Math.hypot(c[0] - (x0 + x1) / 2, c[1] - (y0 + y1) / 2) < Math.hypot(a[0] - (x0 + x1) / 2, a[1] - (y0 + y1) / 2) ? c : a)) : b.o[0]; if (!s.length) return;
       let best = null, m = 0; P.forEach((p) => { if (p.x1 < x0 || p.x0 > x1 || p.y1 < y0 || p.y0 > y1) return; const k = s.filter((c) => inP(c, p)).length; if (k > m) { m = k; best = p; } }); if (best && m >= s.length / 2) { b.reg = best.n; if (!by.has(best)) by.set(best, []); by.get(best).push(b); } });
-    by.forEach((L) => { const A0 = Math.max(...L.map((b) => b.full)), main = (b) => b.full >= Math.min(0.4 * A0, A0) && (b.full >= 60 || A0 < 60), n = new Set(L.filter(main).map((b) => b.fid || 'b' + b.id)).size; L.forEach((b) => { b.regN = n; b.small = !main(b); }); });
+    by.forEach((L) => { const A0 = Math.max(...L.map((b) => b.full)), main = (b) => b.full >= Math.min(0.4 * A0, A0) && (b.full >= 60 || A0 < 60), n = new Set(L.filter(main).map((b) => b.grp)).size; L.forEach((b) => { b.regN = n; b.small = !main(b); }); });
     return P.length; }
 
   /* ---- ground ---- */
