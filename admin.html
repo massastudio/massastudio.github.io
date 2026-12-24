@@ -196,7 +196,7 @@ function steps(o){const sp=o.spec||{},L=[],ok=!!o.print_file_path,cols=usedColor
   else L.push({k:'price',t:'מחיר סופי',b:'<p>לוחצים Slice ומעתיקים לכאן את הזמן והמשקל.</p>'+`<p class="tip">שומרים את הפרויקט בשם <bdi>order-${o.id}.3mf</bdi>, להדפסה אחרי התשלום.</p>`});
   return L}
 const isDone=(o,k)=>!!(o.prep_checks||{})['s_'+k],left=o=>steps(o).slice(0,-1).filter(x=>!isDone(o,x.k)),curStep=o=>{const L=steps(o);return L.findIndex((x,i)=>i===L.length-1||!isDone(o,x.k))};
-function autoDone(o){const sp=o.spec||{};if(!o.print_file_path)return '';const tx=sp.textures||[],l=[`קנה מידה 1:${o.scale}`,'צבע לכל חלק'];if(tx.includes('stone'))l.push('תבליט אבן');if(sp.crop||sp.deleted)l.push('מחיקות וחיתוך של הסטודנט');if(sp.fix_pieces)l.push('עיבוי חלקים דקים');return `<div class="auto"><b>✓ כבר מוכן בקובץ</b>${l.join(', ')}. לא צריך לבדוק או לסמן.</div>`}
+function autoDone(o){const sp=o.spec||{};if(!o.print_file_path)return '';const tx=sp.textures||[],l=[`קנה מידה 1:${o.scale}`,'צבע לכל חלק'];if(tx.includes('stone'))l.push('תבליט אבן');if(sp.crop||sp.deleted)l.push('מחיקות וחיתוך של הסטודנט');if((sp.fix_auto||[]).length)l.push(...sp.fix_auto);else if(sp.fix_pieces)l.push('עיבוי חלקים דקים');return `<div class="auto"><b>✓ כבר מוכן בקובץ</b>${l.map(esc).join(', ')}. לא צריך לבדוק או לסמן.</div>`}
 function stepsHTML(o){const L=steps(o),c=S.step!=null&&L[S.step]?S.step:curStep(o),lf=left(o);
   return `<ol class="steps">${L.map((x,i)=>{const cur=i===c,dn=isDone(o,x.k)&&i<L.length-1,last=i===L.length-1;
     return `<li class="${cur?'cur':''} ${dn?'done':''}"><button class="st-h" data-step="${i}" aria-expanded="${cur}"><i aria-hidden="true">${dn?'✓':i+1}</i>${x.t}${dn?'<span class="sr">, הושלם</span>':''}</button>
