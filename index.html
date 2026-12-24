@@ -484,7 +484,7 @@ function plotScreen(){const a=S.a,ex=a.plotMode==='extract',ri=rectInfo(),xt=aEx
 function plotOK(){const a=S.a;if(a.plotMode!=='extract')return true;if(!rectInfo())return false;if(a.day&&!rInfo(a.day).ok)return false;return (a.alts||[]).every(al=>altFits(al))}
 
 /* ---- סיכום ותשלום: בדיקה אחרונה, ביט, מדיניות ---- */
-const BIT_LINK='https://www.bitpay.co.il/app/me/EXAMPLE';
+
 function reviewRows(){const a=S.a,e=aEst(),B=pBodies(),cols=usedCols().map(c=>CK[c][1]),tx=Object.keys(usedTex()).map(t=>TX[t][0]),ri=rectInfo(),f=a.day?rInfo(a.day):null,P=e?cutPlan(a,a.scale):null;
  const parts=(P?P.parts:aParts().length)+aExtra().parts;
  const rowsRest=()=>[...(offNames().length?[['לא יודפס',esc(offNames().join(', ')),'a_color']]:[]),['צבע וטקסטורה',`PLA מאט · ${cols.join(', ')}${tx.length?' · '+tx.join(', '):''}`,'a_color'],
@@ -510,14 +510,12 @@ function policySheet(){return `<div class="sh-t"><h3>מדיניות ביטול �
  <h4>הזמנה דחופה</h4><p>משלמים רק אחרי שנציג מאשר. אם לא מאשרים, אין חיוב.</p>
  <h4>החזר כספי</h4><p>החזר מאושר יוחזר בתוך 14 ימים.</p><p class="sub" style="margin-top:8px">נוסח זמני, לפני אישור משפטי.</p>`}
 function bitScreen(){const o=S.orders.find(x=>x.id===S.payId);if(!o)return {title:'תשלום',body:'<p class="sub">לא נמצאה הזמנה.</p>'};
- const cells=[];let sd=o.id*7919;const r=()=>(sd=(sd*16807)%2147483647)/2147483647;for(let y=0;y<21;y++)for(let x=0;x<21;x++){const fin=(x<7&&y<7)||(x>13&&y<7)||(x<7&&y>13);const on=fin?((x%20<7&&y%20<7)?(Math.max(Math.abs((x>13?x-17:x-3)),Math.abs((y>13?y-17:y-3)))%3!==2):false)||((x>13&&y<7)&&Math.max(Math.abs(x-17),Math.abs(y-3))%3!==2)||((x<7&&y>13)&&Math.max(Math.abs(x-3),Math.abs(y-17))%3!==2):r()>0.52;if(on)cells.push(`<rect x="${x}" y="${y}" width="1" height="1"/>`)}
- const qr=`<svg viewBox="-1 -1 23 23" width="150" height="150" aria-label="קוד QR לתשלום בביט" role="img"><rect x="-1" y="-1" width="23" height="23" fill="#fff"/><g fill="#1B2530">${cells.join('')}</g></svg>`;
- return {prog:[8,8],title:'תשלום בביט',sub:`הזמנה #${o.id} · ${esc(o.name)}`,body:`<div class="paybox"><div class="sub" style="margin:0">לתשלום</div><div class="amt">${o.price} ₪</div><button class="lnk" data-copy="${o.price}">העתקת הסכום</button></div>
- <ol class="bsteps"><li>לוחצים על "פתיחת ביט", או סורקים את הקוד מטלפון אחר.</li><li>מקלידים את הסכום: <b>${o.price} ₪</b>.</li><li>בהערה כותבים: <b>הזמנה #${o.id}</b>.</li></ol>
- <a class="btn" href="${BIT_LINK}" target="_blank" rel="noopener" style="text-decoration:none;display:flex;align-items:center;justify-content:center">פתיחת ביט</a>
- <div style="text-align:center;margin:12px 0 4px">${qr}<div class="sub" style="font-size:12px;margin:2px 0 0">קוד לדוגמה · בגרסה האמיתית: הקוד האישי מאפליקציית ביט</div></div>
- <div class="banner" role="status">ההזמנה נכנסת לתור ההדפסה אחרי שנציג מאשר שהתשלום התקבל, בדרך כלל באותו יום. עד אז אפשר לבטל ב"ההזמנות שלי" בלי עלות.</div>`,
- foot:`<button class="btn" data-paid="${o.id}">שילמתי</button>`}}
+ const link=S.bitLink||'',phone=matchMedia('(pointer:coarse)').matches,box=`<div class="paybox"><div class="sub" style="margin:0">לתשלום</div><div class="amt">${o.price} ₪</div><button class="lnk" data-copy="${o.price}">העתקת הסכום</button></div>`,hd={prog:[8,8],title:'תשלום בביט',sub:`הזמנה #${o.id} · ${esc(o.name)}`};
+ if(!link)return Object.assign(hd,{body:box+(S.bitReady?'<p style="margin:14px 0 0;font-size:16px;line-height:1.55"><b>התשלום בביט עוד לא פתוח באתר.</b><br>אין מה לשלם עכשיו. ההזמנה שמורה ב"ההזמנות שלי", ואפשר לשלם משם כשהתשלום ייפתח.</p>':`<p class="sub" style="margin-top:14px">${S.bitErr?'פרטי התשלום לא נטענו. צריך לרענן את הדף.':'טוענים את פרטי התשלום…'}</p>`),foot:'<button class="btn" data-go="orders">להזמנות שלי</button>'});
+ const qr=`<div style="text-align:center;margin:4px 0 14px">${massaQR(link,210)}</div>`,open_=`<a class="btn" href="${esc(link)}" target="_blank" rel="noopener" style="text-decoration:none;display:flex;align-items:center;justify-content:center;margin-bottom:14px">פתיחת ביט</a>`;
+ const steps=`<ol class="bsteps"><li><span>${phone?'לוחצים על "פתיחת ביט"':'סורקים את הקוד במצלמת הטלפון, וביט נפתח'}</span></li><li><span>מקלידים <b>${o.price} ₪</b></span></li><li><span>בהערה כותבים <b>הזמנה #${o.id}</b></span></li><li><span>אחרי התשלום חוזרים לכאן ולוחצים "שילמתי"</span></li></ol>`;
+ return Object.assign(hd,{body:box+steps+(phone?open_:qr)+`<p class="sub" style="margin:0;font-size:14px;line-height:1.55">ההזמנה נכנסת לתור אחרי שנציג מאשר שהתשלום הגיע, בדרך כלל באותו יום. עד אז אפשר לבטל בלי עלות.</p>`,
+ foot:`<button class="btn sec" data-paid="${o.id}">שילמתי</button>`})}
 function calHTML(o,key){const ds=workDays();return `<div class="cal">${ds.map(x=>{const bz=busy(x);return `<button class="day ${bz?'busy':''} ${o.day===x?'on':''}" data-day="${key}|${x}" ${bz?'disabled':''}>${d(x).toLocaleDateString('he-IL',{weekday:'narrow'})}<b>${d(x).getDate()}</b></button>`}).join('')}</div><div class="sub">אפור ומחוק: תפוס${S.deadline?' · ההגשה: '+fmt(S.deadline):''}</div>${S.deadline?'':'<button class="lnk" data-dlopen="1">יש לך הגשה? הוספת תאריך</button>'}`}
 function dateNote(o){if(!o.day)return '';const ar=arrive(o.day,o.split),ok=!S.deadline||ar<S.deadline;return `<div class="banner ${ok?'ok':''}">${ok?`המודל יגיע עד <b>${fmt(ar)}</b>${S.deadline?', לפני ההגשה':''}`:`מאוחר מדי: המודל יגיע רק ב-${fmt(ar)}`}</div>`}
 const dateOK=o=>o.day&&(!S.deadline||arrive(o.day,o.split)<S.deadline);
@@ -1025,10 +1023,11 @@ document.addEventListener('pointerover',e=>{const r=e.target.closest&&e.target.c
 document.addEventListener('pointerout',e=>{const r=e.target.closest&&e.target.closest('[data-hov]');if(r&&!r.contains(e.relatedTarget)&&window.M3&&M3.hoverBody)M3.hoverBody(null)});
 document.addEventListener('focusin',e=>{const r=e.target.closest&&e.target.closest('[data-hov]');if(r&&window.M3&&M3.hoverBody)M3.hoverBody(+r.dataset.hov)});
 </script>
+<script src="qr.js?v=1"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="live.js?v=26"></script>
-<script src="desk.js?v=22"></script>
+<script src="live.js?v=27"></script>
+<script src="desk.js?v=23"></script>
 <script src="sitegeo.js?v=5"></script>
 <script src="site.js?v=6"></script>
 </body>

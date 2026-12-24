@@ -274,7 +274,7 @@ function syncB(){const a=S.a;if(S.scr==='b_lib'||S.scr==='b_model'){stageEl();re
 const STEPS=['נשלחה לתמחור','מחיר סופי ואישור','בהכנה ובהדפסה','מוכן','נמסר'];
 function stepOf(st){return st==='quote'?0:['unpaid','paywait'].includes(st)?1:['queued','prep','printing','finishing'].includes(st)?2:['ready','shipped'].includes(st)?3:st==='delivered'?4:-1}
 function orderPanel(){const O=S.orders||[];if(!O.length)return `<div class="opan-empty">עוד אין הזמנות. הזמנה חדשה מתחילה בסרגל למעלה.</div>`;
- const id=S.scr==='track'&&S.track?S.track.id:S.scr==='quote'?S.quoteId:null;
+ const id=S.scr==='track'&&S.track?S.track.id:S.scr==='quote'?S.quoteId:S.scr==='a_bit'?S.payId:null;
  const o=O.find(x=>x.id===id)||O.find(x=>x.state!=='past')||O[0],r=o.db||{},k=stepOf(r.status),sum=(r.spec&&r.spec.summary)||[];
  const line=window.__massaStLine?window.__massaStLine(o):'';
  return `<section class="opan" aria-label="פרטי ההזמנה"><div class="opan-h"><div class="opan-x" aria-hidden="true">${esc((o.ext||'3D').toUpperCase())}</div><div><h2>${esc(o.name)}</h2><small>#${o.id} · ${o.price} ₪${o.arr?` · ${o.recv==='ship'?'יגיע עד':'מוכן לאיסוף'} ${H.fmt(o.arr)}`:''}</small></div></div>
@@ -286,7 +286,7 @@ function sync(){if(!on)return;const u=isUser();
  if(u!==wasUser){root.classList.remove('auth','how');heroBuilt=false;wasUser=u;
   if(u&&pendingTab){const t=pendingTab;pendingTab=null;setTimeout(()=>{S.hist=[];S.scr=t;H.get('render')()},0)}}
  root.dataset.mode=u?'work':'hero';
- const tab=S.scr.startsWith('a_')?(S.scr!=='a_upload'&&H.isSite&&H.isSite()?'b_lib':'a_upload'):S.scr.startsWith('b_')?'b_lib':S.scr;
+ const tab=S.scr==='a_bit'?'orders':S.scr.startsWith('a_')?(S.scr!=='a_upload'&&H.isSite&&H.isSite()?'b_lib':'a_upload'):S.scr.startsWith('b_')?'b_lib':S.scr;
  root.querySelectorAll('.dk-nav button').forEach(b=>b.setAttribute('aria-current',(u?b.dataset.tab===tab:b.dataset.tab==='home')?'page':'false'));
  root.querySelector('.dk-acc span').textContent=u?'החשבון שלי':'כניסה';
  setInert();
@@ -294,7 +294,7 @@ function sync(){if(!on)return;const u=isUser();
  if(!u){if(heroBuilt!=='out'){vkey=null;B.innerHTML=heroHTML()+HOW;heroBuilt='out';runHero();setInert()}return}
  if(S.scr==='home'){root.dataset.mode='uhome';if(heroBuilt!=='in'){vkey=null;B.innerHTML=heroHTML(true);heroBuilt='in';runHero()}const p=B.querySelector('.uh');if(p)p.innerHTML=userPanel();const q=B.querySelector('.us');if(q)q.innerHTML=statusCol();return}
  heroBuilt=false;
- if(['orders','track','quote'].includes(S.scr)){vkey=null;B.innerHTML=orderPanel();return}
+ if(['orders','track','quote','a_bit'].includes(S.scr)){vkey=null;B.innerHTML=orderPanel();return}
  syncB()}
 
 function setInert(){const u=isUser(),h=root.querySelector('.how');A.inert=!u&&!root.classList.contains('auth');if(h)h.inert=!root.classList.contains('how')}

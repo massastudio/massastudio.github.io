@@ -102,6 +102,7 @@ th{color:var(--muted);font-weight:600;font-size:13px}
 <body>
 <div id="app"></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<script src="qr.js?v=1"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -299,13 +300,17 @@ function settingsView(){
   <div class="panel"><h2>מחירים</h2><div class="grid2">${f('pricing',PRICE_F,p)}</div></div>
   <div class="panel"><h2>טקסטורות</h2><p class="sub" style="margin-top:0">טקסטורות לא מחויבות בנפרד: זמן ההדפסה הנוסף שלהן נכנס לחיוב לפי שעה.</p></div>
   <div class="panel"><h2>זמנים</h2><div class="grid2">${f('schedule',SCHED_F,s)}</div></div>
-  <div class="panel"><h2>איסוף ותשלום</h2><div class="grid2">
+  <div class="panel"><h2>איסוף</h2><div class="grid2">
    <label class="field">מקום האיסוף<input class="in" data-set="pickup.text" value="${esc(k.text)}"></label>
    <label class="field">ימים<input class="in" data-set="pickup.days" value="${esc(k.days)}"></label>
-   <label class="field">שעות<input class="in" data-set="pickup.hours" value="${esc(k.hours)}"></label>
-   <label class="field">קישור תשלום בביט<input class="in" dir="ltr" data-set="bit.link" value="${esc(b.link||'')}" placeholder="https://..."></label></div>
-   <p class="sub">כל עוד אין קישור ביט אישי, הסטודנטים רואים קוד לדוגמה.</p></div>`;
+   <label class="field">שעות<input class="in" data-set="pickup.hours" value="${esc(k.hours)}"></label></div></div>
+  <div class="panel"><h2>תשלום בביט</h2>${bitLinkState(b.link)}
+   <ol style="margin:0 0 14px;padding-inline-start:20px;line-height:1.7"><li>פותחים את ביט בטלפון ולוחצים "עוד".</li><li>בוחרים "קוד ה-QR הקבוע שלי לקבלת כסף".</li><li>לוחצים על תמונת הקוד עצמה. הקישור מועתק, בלי הודעה.</li><li>מדביקים כאן ושומרים.</li></ol>
+   <label class="field">הקישור מביט<input class="in" id="bitin" dir="ltr" data-set="bit.link" value="${esc(b.link||'')}" placeholder="https://…bitpay.co.il/…" autocomplete="off"></label><div id="bitprev">${bitPrev(b.link)}</div><button class="btn" data-savesettings="1" style="margin-top:14px">שמירת הקישור</button></div>`;
 }
+const bitLinkState=v=>massaBitLink(v)?'<p style="margin:0 0 12px;color:var(--green);font-weight:600">✓ מחובר. הסטודנטים רואים את הקוד הזה.</p>':'<p style="margin:0 0 12px;color:var(--red);font-weight:600">עוד לא מחובר. סטודנטים לא יכולים לשלם באתר.</p>';
+function bitPrev(v){const l=massaBitLink(v);return l?`<div style="display:flex;gap:16px;align-items:center;margin-top:14px;flex-wrap:wrap">${massaQR(l,170)}<p class="sub" style="margin:0;max-width:260px">לפני השמירה סורקים את הקוד מטלפון אחר. ביט צריך להיפתח על תשלום לחשבון הנכון.</p></div>`:String(v||'').trim()?'<p style="color:var(--red);margin:8px 0 0">זה לא קישור של ביט. הוא צריך להתחיל ב-https ולהיות בכתובת bitpay.co.il.</p>':''}
+document.addEventListener('input',e=>{if(e.target.id==='bitin')$('#bitprev').innerHTML=bitPrev(e.target.value)});
 async function teamView(){
   const [{data:staff},{data:inv}] = await Promise.all([
     sb.from('profiles').select('id,full_name,email,role').neq('role','student').order('role'),
@@ -439,6 +444,7 @@ document.addEventListener('click', async e=>{
   if(d.stock){ const c=S.colors.find(x=>x.id===d.stock); const v=!c.in_stock; const {error}=await sb.from('colors').update({in_stock:v}).eq('id',c.id); if(error) return toast('לא נשמר'); c.in_stock=v; toast(`${c.name}: ${v?'במלאי':'חסר במלאי'}`); return render() }
   if(d.savesettings){
     const groups={}; document.querySelectorAll('[data-set]').forEach(i=>{const [g,k]=i.dataset.set.split('.'); groups[g]=groups[g]||{...(S.settings[g]||{})}; groups[g][k]= i.type==='number' ? (i.value===''?null:+i.value) : (i.value.trim()||null)});
+    if(groups.bit){ const v=groups.bit.link, l=massaBitLink(v); if(v&&!l){ $('#bitin').focus(); return toast('הקישור לביט לא תקין, ולכן לא נשמר') } groups.bit.link=l||null }
     const rows = Object.entries(groups).map(([key,value])=>({key,value,updated_at:new Date().toISOString()}));
     const {error}=await sb.from('settings').upsert(rows); toast(error?'לא נשמר: '+error.message:'ההגדרות נשמרו. הסטודנטים יראו אותן מיד'); if(!error) load(); return }
   if(d.invite){ const em=$('#invmail').value.trim().toLowerCase(); if(!/^\S+@\S+\.\S+$/.test(em)) return toast('מייל לא תקין');

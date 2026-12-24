@@ -38,7 +38,9 @@ async function loadOrders(){const {data,error}=await sb.from('orders').select('*
  if(error)return;L.rows=data||[];S.orders=L.rows.map(mapRow);
  S.path=Math.max(S.points,L.rows.filter(r=>r.status==='delivered').reduce((s,r)=>s+(r.earn_points||0),0));
  if(S.track&&S.track.id){const o=S.orders.find(x=>x.id===S.track.id);if(o)syncTrack(o)}}
-async function loadPricing(){const {data}=await sb.from('settings').select('key,value').eq('key','pricing').maybeSingle();const p=data&&data.value;if(!p)return;
+/* קישור הביט של הסטודיו, מההגדרות במערכת הניהול */
+async function loadBit(){const {data,error}=await sb.from('settings').select('key,value').eq('key','bit').maybeSingle();S.bitErr=!!error;if(error){if(S.scr==='a_bit')render();return}S.bitLink=massaBitLink(data&&data.value&&data.value.link);S.bitReady=true;if(S.scr==='a_bit')render()}
+async function loadPricing(){loadBit();const {data}=await sb.from('settings').select('key,value').eq('key','pricing').maybeSingle();const p=data&&data.value;if(!p)return;
  if(p.open_fee!=null)PR.open=+p.open_fee;if(p.per_gram!=null)PR.gram=+p.per_gram;if(p.per_hour!=null)PR.hour=+p.per_hour;if(p.extra_color!=null)PR.color=+p.extra_color;
  if(p.ship_haifa!=null)PR.ship.haifa=+p.ship_haifa;if(p.ship_other!=null)PR.ship.other=+p.ship_other}
 function subscribe(){if(L.chan)sb.removeChannel(L.chan);
@@ -270,6 +272,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
  if(ds.lgresend){stop();if(Date.now()-L.login.sentAt<60000){L.login.err=`אפשר לבקש קוד חדש בעוד ${Math.ceil((60000-(Date.now()-L.login.sentAt))/1000)} שניות.`;render();return}sendCode();return}
  if(ds.go==='profile'){L.pf={err:'',busy:false}}
  if(ds.logout){stop();await sb.auth.signOut();return}
+ if(ds.paybit)loadBit();
  if(ds.paid){stop();const id=+ds.paid;rpc('student_paid',{oid:id},()=>{S.toast='תודה! נעדכן כשהנציג יאשר את התשלום';S.hist=[];S.scr='orders'});return}
  if(ds.cancelyes){stop();const o=S.orders.find(x=>x.id===S.cancelId);S.sheet=null;rpc('student_cancel',{oid:S.cancelId},()=>{S.toast=o&&o.state==='paywait'?`הזמנה #${o.id} בוטלה. הכסף שהעברת יוחזר בתוך 14 ימים`:`הזמנה #${o?o.id:''} בוטלה. לא חויבת`});return}
  if(ds.trackid){stop();const o=S.orders.find(x=>x.id===+ds.trackid);if(!o)return;S.qstars=0;S.stars=0;S.track={id:o.id};syncTrack(o);go('track');return}
