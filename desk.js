@@ -260,8 +260,7 @@ function syncB(){const a=S.a;if(S.scr==='b_lib'||S.scr==='b_model'){stageEl();re
  if(screenMount||(a.model&&A.querySelector('.pv'))){if(!B.querySelector('#dkv'))stageEl();vkey='screen';const c=B.querySelector('.dk-cap');if(c)c.innerHTML=capHTML();return}
  if(a.model&&!a.err&&window.M3){const f=UNIT(a.model),b=bb(a.model,a.sel);if(!b){vkey=null;B.innerHTML=`<div class="dk-stage">${plateHTML()}</div>`;return}
   const key=[a.file,a.scale,(a.sel||[]).join(','),a.model.layers.length].join('|');
-  const mm=[0,1,2].map(d=>(b.mx[d]-b.mn[d])*f/a.scale),fits=mm[0]<=256&&mm[1]<=256&&mm[2]<=256;
-  const cap=`<b>${esc(a.file)}</b><span>1:${a.scale}</span><span>בהדפסה: ${mm.map(v=>(v/10).toFixed(1)).join(' × ')} ס״מ</span><span class="dk-fit ${fits?'ok':'no'}">${fits?'נכנס במשטח':'גדול מהמשטח, יחולק לחלקים'}</span>`;
+  const cap=capHTML();
   if(key===vkey){const c=B.querySelector('.dk-cap');if(c)c.innerHTML=cap;return}
   if(LOOKSCR.includes(S.scr)&&H.mountLook){try{H.mountLook(stageEl());const c=B.querySelector('.dk-cap');if(c)c.innerHTML=cap;return}catch(e){console.error(e)}}
   vkey=key;B.innerHTML=`<div class="dk-stage"><div class="dk-view" id="dkv" role="img" aria-label="המודל על משטח ההדפסה"></div></div><div class="dk-cap">${cap}</div>`;
