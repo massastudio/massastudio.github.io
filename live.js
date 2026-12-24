@@ -174,18 +174,18 @@ document.addEventListener('input',e=>{const id=e.target.id,g=L.login;if(id==='sh
 
 /* ---------- שליחת הזמנה אמיתית ---------- */
 function gz(u8){return new Promise((res,rej)=>fflate.gzip(u8,{level:6},(err,out)=>err?rej(err):res(out)))}
-function specOf(){const a=S.a,e=aEst(),B=aBodies(),T=aTotals();
+function specOf(){const a=S.a,e=aEst(),B=H.pBodies(),T=aTotals();
  const bodies=B.slice(0,600).map(b=>{const l=lk(b.id);return {name:b.name,layer:b.layerName||'',color:l.c,texture:l.t}});
  const rr=reviewRows().map(r=>[r[0],String(r[1]).replace(/<[^>]*>/g,'')]);
  return {kind:a.kind,file:a.file,scale:a.scale,mat:'PLA',finish:'מאט',summary:rr,bodies,bodies_total:B.length,
   colors:usedCols(),textures:Object.keys(usedTex()),fuzzy:Object.fromEntries(Object.keys(usedTex()).filter(k=>k==='rough'||k==='concrete').map(k=>[k,Object.assign({rough:{th:0.1,pd:0.2,mode:'contour'},concrete:{th:0.25,pd:0.4,mode:'contour'}}[k],(a.fz||{})[k]||{})])),site:H.isSite&&H.isSite()?a.site:null,relief:usedTex().stone&&H.fzOf?{stone:{th:H.fzOf('stone').th,pd:H.fzOf('stone').pd}}:null,day:a.day,split:!!a.split,recv:a.recv||'pickup',ship_zone:a.recv==='ship'?(a.shipZone==='other'?'other':'haifa'):null,
-  fix:a.fix||null,fix_pieces:a.fixed?a.fixed.pieces:null,fix_auto:a.fixed&&H.fixedList?H.fixedList(false):null,float:a.float&&a.float.list&&a.float.list.length&&a.model?[...new Set(a.float.list.map(x=>(a.model.layers[x.layer]||{}).name).filter(Boolean))]:null,fix_manual:!!a.fixManual,fix_list:a.fixManual&&a.an&&H.issues?H.issues().M.map(x=>String(x.t).replace(/<[^>]*>/g,'')):null,layers:a.model&&a.sel?a.sel.map(i=>a.model.layers[i]&&a.model.layers[i].name):null,
+  fix:a.fix||null,fix_pieces:a.fixed?a.fixed.pieces:null,fix_auto:a.fixed&&H.fixedList?H.fixedList(false):null,float:a.float&&a.float.list&&a.float.list.length&&a.model?[...new Set(a.float.list.filter(x=>B.some(b=>b.layer===x.layer)).map(x=>(a.model.layers[x.layer]||{}).name).filter(Boolean))]:null,fix_manual:!!a.fixManual,fix_list:a.fixManual&&a.an&&H.issues?H.issues().M.map(x=>String(x.t).replace(/<[^>]*>/g,'')):null,layers:a.model&&a.sel?a.sel.map(i=>a.model.layers[i]&&a.model.layers[i].name):null,
   crop:a.cshape?{shape:a.cshape}:a.crect?{rect:a.crect}:null,deleted:(a.delStack||[]).length,
   plot:a.plotMode==='extract'?{keep_existing:a.keepExisting!==false,alts:(a.alts||[]).length,summary:(rr.find(r=>r[0]==='מגרש')||[])[1]||''}:null,
   est:{grams:Math.round(T.g),hours:T.h,parts:e?cutPlan(a,a.scale).parts+aExtra().parts:aParts().length}}}
 /* קובץ מוכן להדפסה: 3MF במילימטרים, בקנה המידה שנבחר, אחרי החיתוך, המחיקות והתיקונים.
    כל גוש הוא אובייקט נפרד בשם body_N_צבע, עם הצבע שלו (basematerials), כדי שבסלייסר אפשר לבחור כל גוש ולתת לו פילמנט ומרקם */
-async function buildPrint3mf(){const a=S.a;if(!a.model)return null;const B=aBodies(),U=(window.MASSAEngine&&MASSAEngine.UNIT_MM[a.model.units])||1,k=U/a.scale;
+async function buildPrint3mf(){const a=S.a;if(!a.model)return null;const B=H.pBodies(),U=(window.MASSAEngine&&MASSAEngine.UNIT_MM[a.model.units])||1,k=U/a.scale;
  let mn=[Infinity,Infinity,Infinity],mx=[-Infinity,-Infinity,-Infinity];B.forEach(b=>{const t=b.tris;for(let i=0;i<t.length;i+=3)for(let d=0;d<3;d++){const v=t[i+d];if(v<mn[d])mn[d]=v;if(v>mx[d])mx[d]=v}});
  if(!isFinite(mn[0]))return null;const off=[128-(mn[0]+mx[0])/2*k,128-(mn[1]+mx[1])/2*k,-mn[2]*k];
  const enc=new TextEncoder(),chunks=[];let buf=[],len=0;const flush=()=>{if(buf.length){chunks.push(enc.encode(buf.join('')));buf=[];len=0}};const put=x=>{buf.push(x);len+=x.length;if(len>4e6)flush()};

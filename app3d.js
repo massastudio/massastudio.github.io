@@ -218,7 +218,7 @@
 
   /* polygon (line-by-line) boundary: points in model units, snapped to model corners */
   function snapPts() { if (B.snap) return B.snap; const out = [], seen = new Set();
-    const add = (all) => { for (const m of B.meshes) { const a = m.g.attributes.position.array, w = m.g.attributes.wall && m.g.attributes.wall.array, walls = !all && w && a.length > 90000; /* a finely meshed ground: only its real edges, not every grid point */
+    const add = (all) => { for (const m of B.meshes) { if (!m.mesh.visible) continue; const a = m.g.attributes.position.array, w = m.g.attributes.wall && m.g.attributes.wall.array, walls = !all && w && a.length > 90000; /* a finely meshed ground: only its real edges, not every grid point */
         for (let i = 0; i < a.length; i += 3) { if (walls && !w[i / 3]) continue; const k = Math.round(a[i] * 1000) + ',' + Math.round(a[i + 1] * 1000); if (seen.has(k)) continue; seen.add(k); out.push([a[i], a[i + 1]]); if (out.length > 60000) return; } } };
     add(false); if (!out.length) add(true); B.snap = out; return out; }
   /* model units for so many screen pixels in the plan view, so it feels the same at every zoom */
@@ -304,7 +304,7 @@
         cv.addEventListener('pointerup', (e) => { if (v.top || !d0 || !B || !B.onPick || v.key[0] !== 'B' || e.button !== 0 || v.multi) return; const moved = Math.hypot(e.clientX - d0[0], e.clientY - d0[1]); d0 = null; if (moved > 6) return;
           const r = cv.getBoundingClientRect(); B.onPick(pickAt(e.clientX - r.left, e.clientY - r.top, r, e.pointerType === 'mouse' ? 8 : 16)); }); }
     }
-    B.onPick = onPick; B.onRect = opts.onRect || null; B.onShape = opts.onShape || null; B.mode = opts.mode || 'rect'; v.top = !!opts.top; if (!rectEq(B.rect, opts.rect)) { B.rect = opts.rect ? opts.rect.slice() : null; } B.shape = opts.shape || null; B.ptSel = opts.ptSel === undefined ? null : opts.ptSel; B.noSnap = !!opts.noSnap; B.ghost = null; v.renderer.domElement.style.cursor = v.top && B.mode === 'poly' ? 'crosshair' : ''; if (B.mode === 'poly') { B.rect = null; } showRect(); showPoly();
+    B.onPick = onPick; B.onRect = opts.onRect || null; B.onShape = opts.onShape || null; B.mode = opts.mode || 'rect'; v.top = !!opts.top; if (!rectEq(B.rect, opts.rect)) { B.rect = opts.rect ? opts.rect.slice() : null; } B.shape = opts.shape || null; B.snap = null; B.ptSel = opts.ptSel === undefined ? null : opts.ptSel; B.noSnap = !!opts.noSnap; B.ghost = null; v.renderer.domElement.style.cursor = v.top && B.mode === 'poly' ? 'crosshair' : ''; if (B.mode === 'poly') { B.rect = null; } showRect(); showPoly();
     B.look = look; B.sel = selSet; B.strong = !!opts.strong; B.outline = !!opts.outline; B.accent = opts.accent === undefined ? 0x1E62C0 : opts.accent; B.skip = new Set(opts.skip || []); B.names = opts.names || {}; B.base = B.base || {};
     B.meshes.forEach((m) => { if (B.base[m.id] === undefined) B.base[m.id] = m.mesh.position.z; });
     v.el = el; el.innerHTML = ''; if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; el.appendChild(v.renderer.domElement); if (!el.dataset.noz) el.appendChild(v.zb); V.fitRect = opts.fit || null;
