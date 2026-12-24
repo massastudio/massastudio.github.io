@@ -194,6 +194,7 @@ function steps(o){const sp=o.spec||{},L=[],ok=!!o.print_file_path,cols=usedColor
   if(o.parts>1||sp.plot)L.push({k:'cut',t:'חיתוך לחלקים',b:`${o.parts>1?`<p>בהזמנה יש ${o.parts} חלקים. משטח ההדפסה הוא 25.6 × 25.6 ס״מ, ומה שגדול ממנו נחתך בכלי Cut.</p>`:''}${sp.plot?`<p>מגרש ההתערבות מודפס בנפרד: ${esc(sp.plot.summary||'')}.</p>`:''}`});
   if(o.status==='prep')L.push({k:'send',t:'שליחה למדפסת',b:'<p>לוחצים Slice, בודקים את התצוגה ושולחים להדפסה.</p>'});
   else L.push({k:'price',t:'מחיר סופי',b:'<p>לוחצים Slice ומעתיקים לכאן את הזמן והמשקל.</p>'+`<p class="tip">שומרים את הפרויקט בשם <bdi>order-${o.id}.3mf</bdi>, להדפסה אחרי התשלום.</p>`});
+  if((sp.float||[]).length){const x=L[L.length-1];x.b=`<div class="fixc"><b>להפעיל תמיכות (Support)</b>יש חלק שלא מחובר לשאר המודל, בשכבה ${sp.float.map(esc).join(', ')}. בלי תמיכות הוא לא יודפס.</div>`+x.b}
   return L}
 const isDone=(o,k)=>!!(o.prep_checks||{})['s_'+k],left=o=>steps(o).slice(0,-1).filter(x=>!isDone(o,x.k)),curStep=o=>{const L=steps(o);return L.findIndex((x,i)=>i===L.length-1||!isDone(o,x.k))};
 function autoDone(o){const sp=o.spec||{};if(!o.print_file_path)return '';const tx=sp.textures||[],l=[`קנה מידה 1:${o.scale}`,'צבע לכל חלק'];if(tx.includes('stone'))l.push('תבליט אבן');if(sp.crop||sp.deleted)l.push('מחיקות וחיתוך של הסטודנט');if((sp.fix_auto||[]).length)l.push(...sp.fix_auto);else if(sp.fix_pieces)l.push('עיבוי חלקים דקים');return `<div class="auto"><b>✓ כבר מוכן בקובץ</b>${l.map(esc).join(', ')}. לא צריך לבדוק או לסמן.</div>`}

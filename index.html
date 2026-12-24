@@ -538,7 +538,6 @@ function issues(){const a=S.a,an=a.an,e=MASSAEngine.estimate(an,a.scale,a.mat),L
  if(e.thin>=3&&e.thinShare>0.02)L.push({k:'thin',must:true,t:`חלקים דקים מדי ${sc}`,d:`מסומנים בכתום על המודל. בגודל הזה הם ${e.minWall<0.1?'פחות מ-0.1':e.minWall.toFixed(1)} מ״מ, והמדפסת צריכה לפחות 1 מ״מ.`,fix:'נעבה אותם ל-1 מ״מ.'});
  const fl=a.float&&a.float.list||[];if(fl.length){const ln=a.model.layers[fl[0].layer].name;L.push({k:'float',must:false,t:fl.length>1?`${fmtN(fl.length)} חלקים לא מחוברים`:'חלק לא מחובר',d:`בשכבה ${esc(ln)}, במסגרת כתומה. נוסיף ${fl.length>1?'להם':'לו'} תמיכות בהדפסה.`})}
  if(a.floatRemoved)L.push({k:'floatdone',must:false,t:a.floatRemoved>1?`הוסרו ${fmtN(a.floatRemoved)} חלקים מרחפים`:'הוסר החלק המרחף',d:a.floatRemoved>1?'הם כבר לא מופיעים במודל ולא יודפסו.':'הוא כבר לא מופיע במודל ולא יודפס.'});
- if(an.topo.nonMan)L.push({k:'touch',must:false,t:'חלקים שנוגעים זה בזה',d:'נאחד אותם לגוף אחד, בלי תשלום.'});
  return {L,e,M:L.filter(x=>x.must),A:L.filter(x=>!x.must)}}
 function parseModel(){const a=S.a,ext=(a.file.split('.').pop()||'').toLowerCase();
  if(MASSAEngine.SERVER.includes(ext)){a.server=true;a.layersF=true;render();return}
@@ -1020,7 +1019,7 @@ document.addEventListener('focusin',e=>{const r=e.target.closest&&e.target.close
 </script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="live.js?v=24"></script>
+<script src="live.js?v=25"></script>
 <script src="desk.js?v=20"></script>
 <script src="sitegeo.js?v=5"></script>
 <script src="site.js?v=6"></script>
