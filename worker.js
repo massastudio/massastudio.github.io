@@ -3,5 +3,6 @@ importScripts('engine.js' + self.location.search);
 onmessage = (e) => { const { id, op, model, sel, scale, mat, an } = e.data, E = self.MASSAEngine, step = (s) => postMessage({ id, step: s });
   try {
     if (op === 'analyze') { step(0); const r = { an: E.analyze(model, sel), float: null }; step(2); try { r.float = E.floating(model, sel); } catch (x) { /* optional */ } postMessage({ id, ok: r }); }
+    else if (op === 'support') postMessage({ id, ok: E.overhangs(model, sel, scale) });
     else { const r = E.autoFix(model, sel, scale, mat, an, step); if (r) { /* only the layers that changed go back */ r.layers = r.model.layers.map((l, i) => (l === model.layers[i] ? null : { tris: l.tris, vol: l.vol })); delete r.model; } postMessage({ id, ok: r }); }
   } catch (x) { postMessage({ id, err: String(x && x.message || x) }); } };

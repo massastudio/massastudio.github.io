@@ -410,6 +410,42 @@
   /* turn a whole model by -d degrees around the vertical line through c */
   function turnModel(model, d, c) { return Object.assign({}, model, { layers: model.layers.map((l) => Object.assign({}, l, { tris: turn(l.tris, d, c) })), _pc: null }); }
 
+  /* where the print hangs in the air, at 1:scale. the model is read as columns on a fine grid (every column is a list of solid stretches), like the printer meets it from below.
+     an underside is fine when it starts on the bed or on the model, when it slopes 30 degrees or more (the X2D profile threshold), when it is a bridge of up to 10 mm between two walls,
+     or a ledge of up to 3 mm (both limits are the ones in the Bambu Studio source). everything else needs support.
+     returns null when nothing does, or { areas, area, long, type, plate, bridge10, cm3, hl } */
+  function overhangs(model, sel, scale) {
+    const f = (UNIT_MM[model.units] || 1) / scale, idx = sel.filter((i) => model.layers[i] && model.layers[i].tris.length), t = concat(idx.map((i) => model.layers[i])); if (!t.length) return null;
+    const nT = t.length / 9, bb = bbox(t), W = bb.size[0] * f, H = bb.size[1] * f, C = Math.max(0.5, Math.max(W, H) / 900), X0 = bb.mn[0] - 0.317 * C / f, Y0 = bb.mn[1] - 0.293 * C / f, Z0 = bb.mn[2];
+    const nx = Math.ceil(W / C) + 2, ny = Math.ceil(H / C) + 2, nC = nx * ny; if (nC > 1.2e6) return null; const TAN = Math.tan(Math.PI / 6);
+    /* columns: height and direction of every crossing */
+    const each = (cb) => { for (let n = 0; n < nT; n++) { const i = n * 9, ax = (t[i] - X0) * f / C - 0.5, ay = (t[i + 1] - Y0) * f / C - 0.5, bx = (t[i + 3] - X0) * f / C - 0.5, by = (t[i + 4] - Y0) * f / C - 0.5, cx = (t[i + 6] - X0) * f / C - 0.5, cy = (t[i + 7] - Y0) * f / C - 0.5, D = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay); if (Math.abs(D) < 1e-9) continue;
+      const y0 = Math.max(0, Math.ceil(Math.min(ay, by, cy))), y1 = Math.min(ny - 1, Math.floor(Math.max(ay, by, cy))), x0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx))), x1 = Math.min(nx - 1, Math.floor(Math.max(ax, bx, cx))), za = (t[i + 2] - Z0) * f, zb = (t[i + 5] - Z0) * f, zc = (t[i + 8] - Z0) * f, sg = D > 0 ? -1 : 1;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const u = ((bx - x) * (cy - y) - (cx - x) * (by - y)) / D, v = ((cx - x) * (ay - y) - (ax - x) * (cy - y)) / D, w = 1 - u - v; if (u < 0 || v < 0 || w < 0) continue; cb(y * nx + x, u * za + v * zb + w * zc, sg); } } };
+    const st = new Int32Array(nC + 1); each((c) => { st[c + 1]++; }); for (let c = 0; c < nC; c++) st[c + 1] += st[c]; const tot = st[nC]; if (!tot || tot > 4e7) return null; const ez = new Float32Array(tot), es = new Int8Array(tot), at = st.slice(0, nC); each((c, z, s) => { const k = at[c]++; ez[k] = z; es[k] = s; });
+    /* solid stretches [A, B] of every column; gaps of up to 0.3 mm close by themselves */
+    const S = new Int32Array(nC + 1), A = [], B = []; for (let c = 0; c < nC; c++) { S[c] = A.length; const a = st[c], b = st[c + 1]; for (let i = a + 1; i < b; i++) { const z = ez[i], s = es[i]; let j = i - 1; while (j >= a && (ez[j] > z || (ez[j] === z && es[j] < s))) { ez[j + 1] = ez[j]; es[j + 1] = es[j]; j--; } ez[j + 1] = z; es[j + 1] = s; }
+      let w = 0, z0 = 0; for (let i = a; i < b; i++) { const p = w; w += es[i]; if (p <= 0 && w > 0) z0 = ez[i]; else if (p > 0 && w <= 0) { if (A.length > S[c] && z0 - B[B.length - 1] <= 0.3) B[B.length - 1] = ez[i]; else if (ez[i] - z0 > 0.02) { A.push(z0); B.push(ez[i]); } } } } S[nC] = A.length;
+    const nI = A.length, cell = new Int32Array(nI); for (let c = 0; c < nC; c++) for (let k = S[c]; k < S[c + 1]; k++) cell[k] = c;
+    /* 0 = rests on something, 1 = hangs */
+    const hang = new Uint8Array(nI), N4 = [1, -1, nx, -nx], step = C * TAN; for (let k = 0; k < nI; k++) { if (A[k] <= 0.3) continue; let ok = false; for (const d of N4) { const q = cell[k] + d; if (q < 0 || q >= nC) continue; for (let j = S[q]; j < S[q + 1]; j++) if (A[j] <= A[k] - step * 0.98 && B[j] >= A[k] - step) { ok = true; break; } if (ok) break; } if (!ok) hang[k] = 1; }
+    const next = (k, d) => { const q = cell[k] + d; if (q < 0 || q >= nC) return -1; let r = -1, m = step * 1.05 + 0.05; for (let j = S[q]; j < S[q + 1]; j++) { const h = Math.abs(A[j] - A[k]); if (h < m) { m = h; r = j; } } return r; };
+    /* length of the free stretch between two resting ends, along x and along y */
+    const span = new Float32Array(nI).fill(Infinity); [1, nx].forEach((d) => { const done = new Uint8Array(nI); for (let k = 0; k < nI; k++) { if (!hang[k] || done[k]) continue; let a = k, g = 0; for (;;) { const p = next(a, -d); if (p < 0 || !hang[p] || done[p] || g++ > 2000) break; a = p; } const L = next(a, -d) >= 0 && !hang[next(a, -d)], run = []; let e = a; while (e >= 0 && hang[e] && !done[e]) { run.push(e); done[e] = 1; e = next(e, d); } if (L && e >= 0 && !hang[e]) run.forEach((r) => { span[r] = Math.min(span[r], run.length * C); }); } });
+    /* distance from the nearest resting place */
+    const dist = new Float32Array(nI).fill(Infinity); let Q = []; for (let k = 0; k < nI; k++) if (hang[k]) { for (const d of N4) { const j = next(k, d); if (j >= 0 && !hang[j]) { dist[k] = C; Q.push(k); break; } } } while (Q.length) { const R = []; for (const k of Q) for (const d of N4) { const j = next(k, d); if (j >= 0 && hang[j] && dist[j] > dist[k] + C * 1.001) { dist[j] = dist[k] + C; R.push(j); } } Q = R; }
+    const need = new Uint8Array(nI); let short = 0; for (let k = 0; k < nI; k++) if (hang[k]) { if (span[k] <= 10) { if (dist[k] > 1) short++; } else need[k] = 1; }
+    /* connected areas. an area counts when it reaches more than 3 mm from what holds it, or when nothing holds it */
+    const seen = new Uint8Array(nI), areas = []; for (let k0 = 0; k0 < nI; k0++) { if (!need[k0] || seen[k0]) continue; const G = [k0]; seen[k0] = 1; let far = 0; for (let i = 0; i < G.length; i++) { const k = G[i]; if (dist[k] > far) far = dist[k]; for (const d of N4) { const j = next(k, d); if (j >= 0 && need[j] && !seen[j]) { seen[j] = 1; G.push(j); } } }
+      const free = far === Infinity, area = G.length * C * C; if (!(far > 3) || area < (free ? 0.6 : 4)) continue; let onModel = 0, vol = 0, z = Infinity, x0 = Infinity, x1 = -1, y0 = Infinity, y1 = -1, bridge = 0; for (const k of G) { const c = cell[k], low = k > S[c] ? B[k - 1] : 0; if (k > S[c]) onModel++; vol += (A[k] - low) * C * C; z = Math.min(z, A[k]); const x = c % nx, y = (c / nx) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (span[k] < Infinity) bridge++; }
+      areas.push({ area, far: free ? 0 : far, free, onModel: onModel / G.length, vol, z, w: (x1 - x0 + 1) * C, h: (y1 - y0 + 1) * C, bridge: bridge / G.length, G }); }
+    if (!areas.length) return null; areas.sort((a, b) => b.area - a.area);
+    /* the undersides themselves, as strips just below the surface, in file units (to colour them in the viewer) */
+    const hl = [], lift = 0.15 / f; areas.forEach((a) => { const G = a.G.sort((p, q) => cell[p] - cell[q]); for (let i = 0; i < G.length;) { let j = i; while (j + 1 < G.length && cell[G[j + 1]] === cell[G[j]] + 1 && (cell[G[j + 1]] % nx) && Math.abs(A[G[j + 1]] - A[G[j]]) < 0.02) j++; const c = cell[G[i]], x = X0 + (c % nx) * C / f, y = Y0 + ((c / nx) | 0) * C / f, X = X0 + ((cell[G[j]] % nx) + 1) * C / f, Y = y + C / f, z = Z0 + A[G[i]] / f - lift; if (hl.length < 9e6) hl.push(x, y, z, X, Y, z, X, y, z, x, y, z, x, Y, z, X, Y, z); i = j + 1; } delete a.G; });
+    const area = areas.reduce((q, a) => q + a.area, 0), onM = areas.reduce((q, a) => q + a.onModel * a.area, 0) / area, big = areas.filter((a) => Math.min(a.w, a.h) >= 20 && a.area >= 600).reduce((q, a) => q + a.area, 0) / area;
+    return { areas, area, type: big > 0.5 ? 'normal' : 'tree', plate: onM < 0.02, long: areas.some((a) => a.bridge > 0.3), windows: short * C * C, cm3: areas.reduce((q, a) => q + a.vol, 0) / 1000, hl: new Float32Array(hl) };
+  }
+
   /* floating parts: pieces that touch nothing and do not stand on the lowest level of the model (a box hovering over a roof, a loose window pane).
      they would print in the air, so the automatic fix removes them. pieces are found by welding vertices 1 mm apart */
   function floating(model, sel, maxTris) {
@@ -646,7 +682,7 @@
       return { model: m, an, pieces: th ? th.pieces : 0, closed: rp ? rp.closed : 0, sheets: rp ? rp.sheets : 0, hl: trisOf(m, [...mark].map(([layer, s]) => ({ layer, faces: [...s].filter((f) => f < m.layers[layer].tris.length / 9) }))) };
     },
     bodies,
-    crop, mainCluster, orient, turn, turnModel, floating, removeTris, pieceAt, trisOf, deleteSel, restore, thinPieces, thicken, repair,
+    overhangs, crop, mainCluster, orient, turn, turnModel, floating, removeTris, pieceAt, trisOf, deleteSel, restore, thinPieces, thicken, repair,
     UNIT_MM,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = E; else root.MASSAEngine = E;
