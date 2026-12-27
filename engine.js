@@ -293,12 +293,16 @@
     const X0 = Math.min(...pts.map((p) => p[0])), X1 = Math.max(...pts.map((p) => p[0])), Y0 = Math.min(...pts.map((p) => p[1])), Y1 = Math.max(...pts.map((p) => p[1]));
     const inT = (x, y, c) => { for (let e = 0; e < 3; e++) { const a = c[e], b = c[(e + 1) % 3]; if ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) < 0) return false; } return true; };
     const upArea = (t) => { let A = 0; for (let i = 0; i < t.length; i += 9) { const z = (t[i + 3] - t[i]) * (t[i + 7] - t[i + 1]) - (t[i + 4] - t[i + 1]) * (t[i + 6] - t[i]); if (z > 0) A += z; } return A; };
+    /* a convex boundary (a rectangle) keeps every triangle inside it untouched, so a piece can still be matched and deleted after the cut */
+    let sg = 0, convex = true; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], r = pts[(i + 2) % pts.length], v = (q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]); if (v) { if (sg && Math.sign(v) !== sg) convex = false; sg = sg || Math.sign(v); } });
+    const inside = (x, y) => pts.every((a, i) => { const b = pts[(i + 1) % pts.length]; return ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) * sg >= 0; });
     const layers = model.layers.map((l) => { const t = l.tris, out = []; let n = 0;
       const push = (a, b, c) => { out.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); n++; };
       for (let i = 0; i < t.length; i += 9) {
         const tx0 = Math.min(t[i], t[i + 3], t[i + 6]), tx1 = Math.max(t[i], t[i + 3], t[i + 6]), ty0 = Math.min(t[i + 1], t[i + 4], t[i + 7]), ty1 = Math.max(t[i + 1], t[i + 4], t[i + 7]);
         if (tx1 < X0 || tx0 > X1 || ty1 < Y0 || ty0 > Y1) continue;
         const T = [[t[i], t[i + 1], t[i + 2]], [t[i + 3], t[i + 4], t[i + 5]], [t[i + 6], t[i + 7], t[i + 8]]];
+        if (convex && sg && inside(T[0][0], T[0][1]) && inside(T[1][0], T[1][1]) && inside(T[2][0], T[2][1])) { push(T[0], T[1], T[2]); continue; }
         let whole = false;
         for (const pc of pieces) { if (tx1 < pc.x0 || tx0 > pc.x1 || ty1 < pc.y0 || ty0 > pc.y1) continue;
           if (inT(T[0][0], T[0][1], pc.c) && inT(T[1][0], T[1][1], pc.c) && inT(T[2][0], T[2][1], pc.c)) { push(T[0], T[1], T[2]); whole = true; break; } }
@@ -349,6 +353,46 @@
     return { rect: [x0 - px, y0 - py, x1 + px, y1 + py], share: 1 - keep.length / C.length, far };
   }
 
+
+  /* how the model is turned around Z compared with X and Y. two readings: the outline (the smallest rectangle around it) and the walls (the direction most
+     of the wall area shares). the cuts run along X and Y, so a turned model is cut diagonally and takes more plates.
+     returns degrees to turn the model so that it is square to the axes, and the size on the axes for each option (file units) */
+  function orient(model, sel) {
+    const cl = mainCluster(model, sel), R = cl && cl.rect, N = 900, H = new Float64Array(N), Q = new Float64Array(N), P = []; let W = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    const ts = sel.map((i) => model.layers[i] && model.layers[i].tris).filter((t) => t && t.length), inR = (t, i) => !R || (Math.max(t[i], t[i + 3], t[i + 6]) >= R[0] && Math.min(t[i], t[i + 3], t[i + 6]) <= R[2] && Math.max(t[i + 1], t[i + 4], t[i + 7]) >= R[1] && Math.min(t[i + 1], t[i + 4], t[i + 7]) <= R[3]);
+    ts.forEach((t) => { for (let i = 0; i < t.length; i += 9) if (inR(t, i)) for (let c = 0; c < 9; c += 3) { const x = t[i + c], y = t[i + c + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } });
+    if (!(x1 > x0) || !(y1 > y0)) return null;
+    /* outline: extreme points of narrow strips in x and in y, then a convex hull */
+    const K = 4000, lo = new Array(K).fill(null), hi = new Array(K).fill(null), le = new Array(K).fill(null), ri = new Array(K).fill(null);
+    ts.forEach((t) => { for (let i = 0; i < t.length; i += 9) {
+      if (!inR(t, i)) continue; for (let c = 0; c < 9; c += 3) { const x = t[i + c], y = t[i + c + 1];
+        const a = Math.min(K - 1, Math.floor((x - x0) / (x1 - x0) * K)), b = Math.min(K - 1, Math.floor((y - y0) / (y1 - y0) * K));
+        if (!lo[a] || y < lo[a][1]) lo[a] = [x, y]; if (!hi[a] || y > hi[a][1]) hi[a] = [x, y]; if (!le[b] || x < le[b][0]) le[b] = [x, y]; if (!ri[b] || x > ri[b][0]) ri[b] = [x, y]; }
+      const n = normalOf(t, i), l = Math.hypot(n[0], n[1], n[2]); if (!(l > 0) || !(n[3] > 0) || Math.abs(n[2] / l) > 0.05) continue;
+      let d = Math.atan2(n[1], n[0]) * 180 / Math.PI; d = ((d % 90) + 90) % 90; const b = Math.floor(d * 10) % N; H[b] += n[3]; Q[b] += n[3] * (d - b / 10); W += n[3]; } });
+    [lo, hi, le, ri].forEach((A) => A.forEach((p) => { if (p) P.push(p); })); P.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), half = (A) => { const h = []; A.forEach((p) => { while (h.length > 1 && cr(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop(); h.push(p); }); h.pop(); return h; };
+    const hull = half(P).concat(half(P.slice().reverse())); if (hull.length < 3) return null;
+    let HA = 0; hull.forEach((p, i) => { const q = hull[(i + 1) % hull.length]; HA += (p[0] * q[1] - q[0] * p[1]) / 2; });
+    const norm = (d) => { d = ((d % 90) + 90) % 90; return d > 45 ? d - 90 : d; };
+    /* size on the axes after turning the model by -d */
+    const at = (d) => { const c = Math.cos(d * Math.PI / 180), s = Math.sin(d * Math.PI / 180); let a = Infinity, b = -Infinity, e = Infinity, g = -Infinity; hull.forEach((p) => { const x = p[0] * c + p[1] * s, y = -p[0] * s + p[1] * c; if (x < a) a = x; if (x > b) b = x; if (y < e) e = y; if (y > g) g = y; }); return [b - a, g - e]; };
+    const area = (d) => { const z = at(d); return z[0] * z[1]; };
+    let out = 0, best = area(0); const A0 = best; hull.forEach((p, i) => { const q = hull[(i + 1) % hull.length], d = norm(Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI), a = area(d); if (a < best * 0.9999) { best = a; out = d; } });
+    let pk = 0, pv = -1; for (let i = 0; i < N; i++) { let v = 0; for (let k = -3; k <= 3; k++) v += H[(i + k + N) % N]; if (v > pv) { pv = v; pk = i; } }
+    let sw = 0, sd = 0; for (let k = -4; k <= 4; k++) { const j = (pk + k + N) % N; sw += H[j]; sd += H[j] * k / 10 + Q[j]; } const wall = W > 0 && sw / W >= 0.35 ? norm(pk / 10 + sd / sw) : null;
+    const near = (a, b) => Math.abs(norm(a - b)); let o = out; const fill = Math.abs(HA) / best;
+    if (wall !== null && near(o, wall) < 0.6 && fill < 0.98) o = wall;
+    /* a rectangular outline (a site plate, a simple block) decides; otherwise the walls, unless that makes the model much wider; otherwise only a real saving */
+    let pick = 0, by = null; if (fill >= 0.9) { pick = o; by = 'outline'; } else if (wall !== null && area(wall) <= Math.max(best * 1.15, 0)) { pick = wall; by = 'walls'; } else if (best < A0 * 0.9) { pick = o; by = 'outline'; }
+    const cl0 = (d) => (Math.abs(d) < 0.25 ? 0 : Math.round(d * 100) / 100), opts = [{ k: 'file', deg: 0 }];
+    if (cl0(o) && (fill >= 0.9 || best < A0 * 0.97)) opts.push({ k: 'outline', deg: cl0(o) }); if (wall !== null && cl0(wall) && !opts.some((x) => near(x.deg, wall) < 0.6)) opts.push({ k: 'walls', deg: cl0(wall) });
+    pick = cl0(pick); const hit = opts.find((x) => near(x.deg, pick) < 0.6); opts.forEach((x) => { x.size = at(x.deg); });
+    return { deg: hit ? hit.deg : 0, by, opts, c: [(x0 + x1) / 2, (y0 + y1) / 2] };
+  }
+  function turn(t, d, c) { const k = Math.cos(d * Math.PI / 180), s = Math.sin(d * Math.PI / 180), o = new Float32Array(t.length); for (let i = 0; i < t.length; i += 3) { const x = t[i] - c[0], y = t[i + 1] - c[1]; o[i] = c[0] + x * k + y * s; o[i + 1] = c[1] - x * s + y * k; o[i + 2] = t[i + 2]; } return o; }
+  /* turn a whole model by -d degrees around the vertical line through c */
+  function turnModel(model, d, c) { return Object.assign({}, model, { layers: model.layers.map((l) => Object.assign({}, l, { tris: turn(l.tris, d, c) })), _pc: null }); }
 
   /* floating parts: pieces that touch nothing and do not stand on the lowest level of the model (a box hovering over a roof, a loose window pane).
      they would print in the air, so the automatic fix removes them. pieces are found by welding vertices 1 mm apart */
@@ -549,7 +593,7 @@
     /* print figures for a scale (1:s) and material */
     estimate(a, s, mat) {
       const size = a.size.map((v) => v / s), cm3 = a.vol / Math.pow(s, 3) / 1000, grams = Math.max(1, Math.round(cm3 * (DENS[mat] || 1.24) * FILL));
-      const parts = Math.max(1, Math.ceil(size[0] / BED_USE) * Math.ceil(size[1] / BED_USE) * Math.ceil(size[2] / BED_USE));
+      const parts = size.reduce((n, v) => n * Math.max(1, Math.ceil(v / BED_USE - 0.002)), 1); /* half a mm over is not another part */
       const hours = Math.max(0.5, Math.round((grams / GPH + parts * 0.25) * 2) / 2);
       const thin = a.thick.filter((x) => x.d / s < MIN_WALL), minWall = a.thick.length ? Math.min(...a.thick.map((x) => x.d)) / s : null;
       return { size, grams, parts, hours, thin: thin.length, thinShare: a.thick.length ? thin.length / a.thick.length : 0, thinPts: thin.slice(0, 400).map((x) => x.p), minWall, fits: parts === 1 };
@@ -561,7 +605,7 @@
       return { grams, hours: Math.max(0.5, Math.round((grams / GPH) * 2) / 2) };
     },
     bodies,
-    crop, mainCluster, floating, removeTris, pieceAt, trisOf, deleteSel, restore, thinPieces, thicken, repair,
+    crop, mainCluster, orient, turn, turnModel, floating, removeTris, pieceAt, trisOf, deleteSel, restore, thinPieces, thicken, repair,
     UNIT_MM,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = E; else root.MASSAEngine = E;
