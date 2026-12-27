@@ -109,7 +109,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #0E7C7B;outline-offse
 .steps li.now{color:#1B2530;font-weight:700}.steps li.now i{border-color:#F26B38;border-width:2.5px}
 .steps li.fail{color:#B3261E;font-weight:700}.steps li.fail i{background:#D92626;border-color:#D92626;color:#fff}
 .banner.err{background:#fdecea;border-color:#e9a39c;color:#5c1410}
-.meter{height:8px;background:#e3e7eb;border-radius:5px;overflow:hidden;margin:6px 0 10px}.meter span{display:block;height:100%;background:#1B2530;transition:width .5s}
+.fxw{text-align:center;margin:28px 0}.fxw b{display:block;font-size:17px;margin:14px 0 6px}.fxw .sub{font-size:14px;margin:0}.fxbar{height:4px;border-radius:2px;background:#E1DAD3;overflow:hidden}.fxbar span{display:block;width:35%;height:100%;border-radius:2px;background:#F26B38;animation:fxb 1.4s ease-in-out infinite alternate}@keyframes fxb{from{transform:translateX(0)}to{transform:translateX(-186%)}}@media(prefers-reduced-motion:reduce){.fxbar span{animation:none;width:100%}}.meter{height:8px;background:#e3e7eb;border-radius:5px;overflow:hidden;margin:6px 0 10px}.meter span{display:block;height:100%;background:#1B2530;transition:width .5s}
 .list{border:1.5px solid #1B2530;border-radius:12px;overflow:hidden;margin-bottom:10px}
 .list button,.list .li{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;font:inherit;background:#fff;border:0;border-bottom:1px solid #e3e7eb;padding:11px 12px;text-align:start;color:#1B2530;cursor:pointer;min-height:48px}
 .list > :last-child{border-bottom:0}
@@ -240,7 +240,7 @@ textarea{width:100%;font:inherit;border:1.5px solid #1B2530;border-radius:10px;p
 </div>
 <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="engine.js?v=37"></script>
+<script src="engine.js?v=38"></script>
 <script src="relief.js?v=1"></script>
 <script src="app3d.js?v=43"></script>
 <script>
@@ -548,7 +548,7 @@ function issues(){const a=S.a,an=a.an,e=MASSAEngine.estimate(an,a.scale,a.mat),L
 function parseModel(){const a=S.a,ext=(a.file.split('.').pop()||'').toLowerCase();
  if(MASSAEngine.SERVER.includes(ext)){a.server=true;a.layersF=true;render();return}
  a.parsing=true;render();
- M3.load(a.file,a.buf).then(m=>{a.model=m;a.model0=m;a.crop=null;a.cl=undefined;a.cropUI=false;a.crect=null;a.cshape=null;a.shHist={};a.ptSel=null;a.hid={};a.bodies=null;a.bkey=null;a.sel=m.layers.map((l,i)=>l.visible?i:-1).filter(i=>i>=0);if(!a.sel.length)a.sel=m.layers.map((_,i)=>i);a.layersF=m.layers.length>1;a.rot=0;a.rotC=null;a.ori=null;a.rotMan=false;a.rotKey=null;a.rotOpen=false;a.delStack=[];
+ M3.load(a.file,a.buf).then(m=>{a.model=m;a.model0=m;a.crop=null;a.cl=undefined;a.cropUI=false;a.crect=null;a.cshape=null;a.shHist={};a.ptSel=null;a.hid={};a.bodies=null;a.bkey=null;a.sel=m.layers.map((l,i)=>l.visible?i:-1).filter(i=>i>=0);if(!a.sel.length)a.sel=m.layers.map((_,i)=>i);a.layersF=m.layers.length>1;a.rot=0;a.rotC=null;a.ori=null;a.rotMan=false;a.rotKey=null;a.rotOpen=false;a.delStack=[];a.refix=false;jobStop();a.anRun=false;a.fixing=null;a.fixSlow=false;
   if(a.resume){const r=a.resume,names=r.names||[];if(names.length){a.sel=m.layers.map((l,i)=>names.includes(l.name)?i:-1).filter(i=>i>=0);m.layers.forEach(l=>{l.isNew=!names.includes(l.name)});if(!a.sel.length)a.sel=m.layers.map((_,i)=>i);a.layersF=m.layers.some(l=>l.isNew)}a.scale=r.scale||200;a.scaleSet=!!r.scaleSet;S.orders=S.orders.filter(o=>o.id!==r.id);a.resume=null}a.an=null;a.prevQ=null;autoRot();a.parsing=false;render()})
  .catch(e=>{a.parsing=false;a.model=null;const c=e&&e.message;a.err=c==='nomesh'?{t:'במודל אין רשתות תצוגה',m:'הקובץ נשמר בלי רשתות תצוגה, ולכן אי אפשר לקרוא את הצורות. ב-Rhino: מעבר לתצוגת Shaded ושמירה מחדש, או ייצוא ל-STL.'}:c==='lib'?{t:'קובץ ה-Rhino לא נפתח',m:'כדאי לבדוק את החיבור לאינטרנט ולנסות שוב, או לייצא מ-Rhino ל-STL או 3MF.'}:c==='blocks'?{t:'המודל בנוי מבלוקים שלא נקראו',m:'ב-Rhino: ExplodeBlock על הבלוקים ושמירה מחדש, או ייצוא ל-OBJ או 3MF.'}:{t:'לא הצלחנו לקרוא את המודל שבקובץ',m:'ייתכן שהקובץ פגום או נשמר בגרסה שלא נתמכת. כדאי לייצא שוב ל-STL, OBJ או 3MF.'};render()})}
 /* the cuts run along X and Y. a model that is turned in the file is straightened first, so the cuts follow the model */
@@ -562,8 +562,19 @@ function rotParts(x){const a=S.a,f=MASSAEngine.UNIT_MM[a.model.units]||1,z=pAn()
 function rotHTML(){const a=S.a,o=a.ori;if(!o||o.opts.length<2||a.cropUI||a.clean)return '';if(a.cl===undefined)a.cl=MASSAEngine.mainCluster(a.model0,a.sel);const cur=o.opts.find(x=>Math.abs(x.deg-(a.rot||0))<1e-6)||o.opts[0],file=o.opts[0],whole=(a.crop?!!a.cropAuto:!a.cl)&&!(a.delStack||[]).length&&!offNames().length,cnt=x=>whole?rotParts(x):0,nP=n=>n>1?fmtN(n)+' חלקים':'חלק אחד',dg=d=>{const v=Math.round(Math.abs(d)*10)/10;return `<span dir="ltr">${v}°</span>`};
  const NM={file:'כמו בקובץ',outline:'לפי קו המתאר',walls:'לפי הקירות'},one=cutPlan(a,a.scale).parts<2,b=cnt(cur),f0=cnt(file),less=a.rot&&b<f0?` ${nP(b)} במקום ${fmtN(f0)}.`:'';
  return `<div class="rotb"><p>${a.rot?`המודל מסובב בקובץ ב-${dg(a.rot)}. יישרנו אותו${one?` לפי ${cur.k==='walls'?'הקירות':'קו המתאר'}`:`, והחיתוכים מקבילים ${cur.k==='walls'?'לקירות':'לקו המתאר'}`}.${less}`:`המודל מוצג בזווית שבקובץ${one?'':', ולכן החיתוכים אלכסוניים'}.`} <button class="lnk" data-rotopen="1">${a.rotOpen?'סגירה':'שינוי'}</button></p>${a.rotOpen?`<div class="chips">${o.opts.map((x,i)=>`<button class="chip ${x===cur?'on':''}" data-rot="${i}">${NM[x.k]}${whole?` · ${nP(cnt(x))}`:''}</button>`).join('')}</div>`:''}</div>`}
-function runAnalysis(){const a=S.a;if(a.anRun)return;a.anRun=true;
- setTimeout(()=>{try{autoRot();a.an=MASSAEngine.analyze(a.model,a.sel);try{a.float=MASSAEngine.floating(a.model,a.sel)}catch(e){a.float=null}a.anErr=false;if(!a.scaleSet)a.scale=Math.max(...a.an.size)<=300?1:200}catch(e){a.an=null;a.anErr=true}a.anRun=false;a.checked=true;if(S.scr==='a_scale'||S.scr==='a_check')render()},60)}
+/* heavy work on the model runs in worker.js, so the page keeps answering. without a worker (an old browser) it runs here */
+const JOB={w:null,n:0,cb:null};
+function jobStop(){if(JOB.w){JOB.w.terminate();JOB.w=null}JOB.cb=null}
+function job(op,data,onStep){return new Promise((ok,no)=>{const E=MASSAEngine,local=()=>setTimeout(()=>{try{if(op==='analyze'){let f=null;const an=E.analyze(data.model,data.sel);try{f=E.floating(data.model,data.sel)}catch(e){}ok({an,float:f})}else ok(E.autoFix(data.model,data.sel,data.scale,data.mat,data.an))}catch(e){no(e)}},60);
+ if(!window.Worker||JOB.broken)return local();const id=++JOB.n;
+ try{if(!JOB.w){const v=(document.querySelector('script[src^="engine.js"]').getAttribute('src').split('?')[1])||'';JOB.w=new Worker('worker.js?'+v)}}catch(e){JOB.broken=true;return local()}
+ let live=false;JOB.w.onerror=e=>{e.preventDefault&&e.preventDefault();jobStop();if(live)no(new Error('worker'));else{JOB.broken=true;local()}};
+ JOB.w.onmessage=e=>{const m=e.data;live=true;if(m.id!==id)return;if(m.step!==undefined){onStep&&onStep(m.step);return}if(m.err)no(new Error(m.err));else{const r=m.ok;if(r&&r.layers){r.model=Object.assign({},data.model,{layers:data.model.layers.map((l,i)=>r.layers[i]?Object.assign({},l,r.layers[i],{count:r.layers[i].tris.length/9}):l),_pc:null});delete r.layers}ok(r)}};
+ const clean=Object.assign({},data.model,{_pc:null,layers:data.model.layers.map(l=>({name:l.name,visible:l.visible,each:l.each,one:l.one,tris:l.tris,vol:l.vol}))});JOB.w.postMessage(Object.assign({id,op},data,{model:clean}))})}
+function runAnalysis(){const a=S.a;if(a.anRun||a.fixing)return;a.anRun=true;
+ setTimeout(()=>{try{autoRot()}catch(e){console.error(e)}const m=a.model,k=a.sel.join(','),done=()=>{a.anRun=false;if(S.a===a&&(S.scr==='a_scale'||S.scr==='a_check'))render()};if(!m){a.anRun=false;return}
+  job('analyze',{model:m,sel:a.sel}).then(r=>{if(a.model!==m||a.sel.join(',')!==k)return done();a.an=r.an;a.float=r.float;a.anErr=false;if(!a.scaleSet)a.scale=Math.max(...a.an.size)<=300?1:200;a.checked=true;if(a.refix){a.refix=false;a.anRun=false;startFix(true);return}done()})
+  .catch(e=>{console.error(e);if(a.model===m){a.an=null;a.anErr=true;a.checked=true}done()})},60)}
 function showSteps(){const a=S.a;if(a.stepRun)return;a.stepRun=true;const steps=['בודקים שהמודל סגור','מודדים עובי קירות בקנה המידה שנבחר','מחשבים גודל, משקל וזמן הדפסה'];let k=0;
  const tick=()=>{const m=document.getElementById('cm'),t=document.getElementById('cs');if(m)m.style.width=Math.min(100,20+k*35)+'%';if(t)t.textContent=steps[Math.min(k,2)]+'…'};tick();
  const iv=setInterval(()=>{k++;tick();if(k>=3){clearInterval(iv);a.stepRun=false;a.shown=true;if(S.scr==='a_check')render()}},550)}
@@ -577,13 +588,14 @@ function layersReal(){const a=S.a,m=a.model,q=MASSAEngine.quick(m,a.sel,200,'PLA
 function checkReal(){const a=S.a,sd=['בדיקה אמיתית של הקובץ','הבדיקה רצה על המודל שהועלה, בקנה המידה שנבחר: האם הוא סגור, עובי הקירות, וחלקים שנוגעים זה בזה. בעיות שחובה לתקן מופרדות ממה שנטפל בו בהכנה להדפסה. לחיצה על בעיה מדגישה אותה במודל.','דרישות 2 ו-3 · עדיפות 1'];
  if(a.anErr)return {prog:[3,8],title:'בדיקת הקובץ',body:`<div class="banner" role="alert">לא הצלחנו לנתח את המודל. כדאי לייצא אותו שוב ל-STL ולהעלות.</div>`,foot:`<button class="btn sec" data-go="a_upload">העלאת קובץ אחר</button>`,side:sd};
  if(!a.an||!a.shown)return Object.assign(waitView([3,8],'בודקים את הקובץ','קוראים את המודל…'),{side:sd});
+ if(a.fixing)return {prog:[3,8],title:'מתקנים את הקובץ',body:`<div class="pv" id="pv"></div><div class="fxw" role="status"><div class="fxbar"><span></span></div><b id="fxs">${FIXT[a.fixing.step]||'מתחילים…'}</b><p class="sub">קובץ עם הרבה פרטים יכול לקחת עד שתי דקות. אפשר להשאיר את הדף פתוח.</p></div>`,foot:'<button class="btn sec" data-fixstop="1">ביטול</button>',side:sd};
  const {e,M,A}=issues(),an=a.an,ok=!M.length,fixed=a.fix==='team',u=a.model.units;
  const card=x=>`<div class="iss ${fixed?'done':''} ${a.focus===x.k?'on':''}"><button class="iss-h" data-focus="${x.k}" aria-pressed="${a.focus===x.k}"><b>${x.t}</b><span>${fixed?x.fix:x.d}</span></button>${x.act&&!fixed?`<button class="lnk" data-droplayer="${x.act.li}">${x.act.label}</button>`:''}</div>`;
  const ds=(a.delStack||[]).length;
  const clean=a.clean?cleanBarHTML():`<div class="chk-more"><button class="lnk" data-clean="1">יש במודל פרט שלא צריך להדפיס? סימון ומחיקה</button>${ds?`<span class="sub">${ds>1?'נמחקו '+ds+' פרטים':'נמחק פרט אחד'} · <button class="lnk" data-cleanundo="1">ביטול</button></span>`:''}</div>`;
  const pr=fixed?'תיקון שלנו בתוספת תשלום. המחיר יישלח לאישור מראש.':'האתר יתקן עכשיו ויבדוק שוב. בלי תוספת תשלום.';
  const body=`<div class="pv" id="pv"></div>
- ${a.fixed?`<div class="chk-fx">${fixedList(true).map(x=>`<b>${x}</b>`).join('')}<span>מסומנים בירוק על המודל. <button class="lnk" data-fix="undoauto">ביטול</button></span></div>`:''}${ok?'<div class="chk-ok">✓ הקובץ מוכן להדפסה</div>':`<p class="chk-sum">${fixed?'נתקן את זה בשבילך':M.length>1?`יש ${M.length} דברים לטפל בהם לפני ההדפסה`:'יש דבר אחד לטפל בו לפני ההדפסה'}</p>${M.map(card).join('')}
+ ${a.fixed?`<div class="chk-fx">${fixedList(true).map(x=>`<b>${x}</b>`).join('')}<span>מסומנים בירוק על המודל. <button class="lnk" data-fix="undoauto">ביטול</button></span></div>`:''}${ok?'<div class="chk-ok">✓ הקובץ מוכן להדפסה</div>':`<p class="chk-sum">${fixed?a.fixSlow?'הקובץ מורכב מדי לתיקון אוטומטי, ולכן נתקן אותו בשבילך':'נתקן את זה בשבילך':M.length>1?`יש ${M.length} דברים לטפל בהם לפני ההדפסה`:'יש דבר אחד לטפל בו לפני ההדפסה'}</p>${M.map(card).join('')}
  ${fixed?`<p class="chk-pr">${pr} <button class="lnk" data-fix="undo">ביטול התיקון</button></p>`:`<div class="chk-act"><button class="chk-team" data-fix="team">תקנו בשבילי</button><button class="lnk" data-fix="self">אתקן בקובץ ואעלה שוב</button></div><p class="chk-pr">${pr}</p>`}`}
  ${A.length?`<div class="chk-auto"><div class="chk-auto-h">נטפל בזה בהכנה להדפסה</div>${A.map(x=>`<button class="chk-a" data-focus="${x.k}"><b>${x.t}</b> · ${x.d}</button>`).join('')}</div>`:''}
  ${clean}`;
@@ -833,13 +845,16 @@ function farBox(a){const r=a.cl&&a.cl.rect;if(!r)return null;let mn=[1/0,1/0,1/0
  const span=Math.max(...[0,1].map(k=>(a.an&&a.an.bb?a.an.bb.mx[k]-a.an.bb.mn[k]:0)))/(MASSAEngine.UNIT_MM[a.model.units]||1),pad=Math.max(Math.max(mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2])*0.6,span*0.025)+1e-6,P=[0,1,2,3,4,5,6,7].map(i=>[i&1?mx[0]+pad:mn[0]-pad,i&2?mx[1]+pad:mn[1]-pad,i&4?mx[2]+pad:mn[2]-pad]),E=[[0,1],[1,3],[3,2],[2,0],[4,5],[5,7],[7,6],[6,4],[0,4],[1,5],[2,6],[3,7]],b=[];E.forEach(([i,j])=>b.push(...P[i],...P[j]));return {seg:new Float32Array(b),box:[P[0],P[7]]}}
 /* typing a scale updates the result as you type (after a short pause), keeping the cursor in the field */
 {let tm=0;document.addEventListener('input',e=>{if(e.target.id!=='cscale')return;clearTimeout(tm);const el=e.target;tm=setTimeout(()=>{const v=el.value.trim(),n=+v;if(!v||!/^\d+$/.test(v)||n<1||n>5000||n===S.a.scale)return;S.a.scErr='';S.a.scale=n;S.a.scaleSet=true;S.a.shown=false;render();const f=document.getElementById('cscale');if(f){f.focus();const L=f.value.length;f.setSelectionRange(L,L)}},450)})}
-function rebuildModel(){const a=S.a,had=!!a.fixed;a.fixed=null;if(had)a.fix=null;a.cl=undefined;if(a.crop){const m=MASSAEngine.crop(a.model0,a.crop.pts);a.cropK=(a.cropK||0)+1;m.cropK=a.cropK;a.model=m}else{a.cropK=(a.cropK||0)+1;a.model0.cropK=a.cropK;a.model=a.model0}a.an=null;a.float=null;a.shown=true;a.bkey=null;if(had)try{a.an=MASSAEngine.analyze(a.model,a.sel);a.float=MASSAEngine.floating(a.model,a.sel);autoFix()}catch(e){a.an=null}}
-/* "תקנו בשבילי": האתר סוגר פתחים, נותן עובי למשטחים ומעבה חלקים דקים, ואז בודק שוב את המודל המתוקן */
-function autoFix(){const a=S.a,E=MASSAEngine;if(!a.model||!a.an||!E.repair)return false;const thin=an=>{const e=E.estimate(an,a.scale,a.mat);return e.thin>=3&&e.thinShare>0.02?e.thinShare:0},o=a.an.topo;let m=a.model,an=a.an,rp=null,th=null;
- try{if(o.open||o.flat){rp=E.repair(m,a.sel,a.scale);if(rp){m=rp.model;an=E.analyze(m,a.sel)}}if(thin(an)){th=E.thicken(m,a.sel,a.scale);if(th){m=th.model;an=E.analyze(m,a.sel)}}}catch(e){console.error(e);return false}
- if(m===a.model||an.topo.open>o.open||an.topo.flat>o.flat||thin(an)>Math.max(0.02,thin(a.an)))return false;
- const mark=new Map();[rp,th].forEach(r=>r&&r.changed.forEach(c=>{const s=mark.get(c.layer)||new Set();c.faces.forEach(f=>s.add(f));mark.set(c.layer,s)}));
- a.cropK=(a.cropK||0)+1;m.cropK=a.cropK;a.fixed={from:a.model,to:m,scale:a.scale,pieces:th?th.pieces:0,closed:rp?rp.closed:0,sheets:rp?rp.sheets:0,an0:a.an,hl:E.trisOf(m,[...mark].map(([layer,s])=>({layer,faces:[...s]})))};a.model=m;a.an=an;a.focus=null;a.bkey=null;a.fix='auto';a.fixManual=false;return true}
+function rebuildModel(){const a=S.a,had=!!a.fixed;a.fixed=null;if(had)a.fix=null;a.refix=had;a.cl=undefined;if(a.crop){const m=MASSAEngine.crop(a.model0,a.crop.pts);a.cropK=(a.cropK||0)+1;m.cropK=a.cropK;a.model=m}else{a.cropK=(a.cropK||0)+1;a.model0.cropK=a.cropK;a.model=a.model0}a.an=null;a.float=null;a.shown=true;a.bkey=null}
+/* "תקנו בשבילי": האתר סוגר פתחים, נותן עובי למשטחים ומעבה חלקים דקים, ואז בודק שוב את המודל המתוקן. רץ ברקע, עם אפשרות לבטל */
+const FIXCAP=120000;
+function startFix(again){const a=S.a;if(!a.model||!a.an||a.fixing)return;const m=a.model,an0=a.an,sc=a.scale,tok=a.fixing={step:-1,t:Date.now()};
+ const end=(r,slow)=>{clearTimeout(tm);if(a.fixing!==tok)return;a.fixing=null;if(a.model===m&&r){a.cropK=(a.cropK||0)+1;r.model.cropK=a.cropK;a.fixed={from:m,to:r.model,scale:sc,pieces:r.pieces,closed:r.closed,sheets:r.sheets,an0,hl:r.hl};a.model=r.model;a.an=r.an;a.focus=null;a.bkey=null;a.fix='auto';a.fixManual=false}
+  a.fixSlow=!!slow;if(!again&&(!r||issues().M.length)){a.fix='team';a.fixManual=true}if(S.a===a)render()};
+ const tm=setTimeout(()=>{jobStop();end(null,true)},FIXCAP);
+ job('fix',{model:m,sel:a.sel,scale:sc,mat:a.mat,an:an0},k=>{tok.step=k;const el=document.getElementById('fxs');if(el)el.textContent=FIXT[k]||''}).then(r=>end(r)).catch(e=>{console.error(e);end(null)});render()}
+const FIXT=['סוגרים פתחים ונותנים עובי למשטחים…','מעבים חלקים דקים…','בודקים שוב את המודל…'];
+function stopFix(){const a=S.a;if(!a.fixing)return;a.fixing=null;jobStop();render()}
 /* מה תוקן, במילים. past: "סגרנו", אחרת "סגירת" */
 function fixedList(past){const f=S.a.fixed;if(!f)return [];const n=(k,one,many)=>k>1?many.replace('#',fmtN(k)):one,L=[];
  if(f.closed)L.push(past?n(f.closed,'סגרנו פתח אחד','סגרנו # פתחים'):n(f.closed,'סגירת פתח','סגירת # פתחים'));
@@ -976,8 +991,9 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-par
  if(ds.cleandel){const a=S.a,n=a.csel.length;if(!n)return;const r=MASSAEngine.deleteSel(a.model0,a.fixed?a.fixed.from:a.model,a.csel);a.model0=r.model;(a.delStack=a.delStack||[]).push(r.removed);a.csel=[];rebuildModel();if(S.scr==='a_scale')a.clean=false;S.toast=n>1?`נמחקו ${n} ${a.cleanBy==='group'?'גושים':'פרטים'}`:`ה${a.cleanBy==='group'?'גוש':'פרט'} נמחק`;render();return}
  if(ds.cleanundo){const a=S.a,r=(a.delStack||[]).pop();if(!r)return;a.model0=MASSAEngine.restore(a.model0,r);a.csel=[];rebuildModel();S.toast='המחיקה בוטלה';render();return}
  if(ds.droplayer!==undefined){const a=S.a,li=+ds.droplayer,nm=a.model.layers[li].name;a.sel=a.sel.filter(x=>x!==li);Object.assign(a,{an:null,checked:false,shown:false,anErr:false,fix:null,cl:undefined,float:null,focus:null});S.toast=`השכבה ${nm} לא תודפס`;render();return}
- if(ds.fix){if(ds.fix==='self'){const a=S.a,fx=a.an?issues().M.map(x=>x.t):['חור בגג','קיר דק מדי'],id=Math.max(0,...S.orders.map(o=>o.id))+1;S.orders.unshift({id,name:`מודל · ${a.file}`,meta:'ממתינה לקובץ מתוקן',state:'fix',fixes:fx,keep:{names:a.model?a.sel.map(i=>a.model.layers[i].name):[],scale:a.scale,scaleSet:a.scaleSet}});Object.assign(a,{file:null,checked:false,fix:null,model:null,an:null,shown:false,focus:null});S.hist=[];S.scr='orders';S.toast='ההזמנה נשמרה. אפשר להעלות קובץ מתוקן מכאן';render()}else{const a=S.a;if(ds.fix==='undoauto'){const an0=a.fixed&&a.fixed.an0;dropFix();if(an0)a.an=an0}else if(ds.fix==='undo'){a.fix=a.fixed?'auto':null;a.fixManual=false}else if(!autoFix()||issues().M.length){a.fix='team';a.fixManual=true}
+ if(ds.fix){if(ds.fix==='self'){const a=S.a,fx=a.an?issues().M.map(x=>x.t):['חור בגג','קיר דק מדי'],id=Math.max(0,...S.orders.map(o=>o.id))+1;S.orders.unshift({id,name:`מודל · ${a.file}`,meta:'ממתינה לקובץ מתוקן',state:'fix',fixes:fx,keep:{names:a.model?a.sel.map(i=>a.model.layers[i].name):[],scale:a.scale,scaleSet:a.scaleSet}});Object.assign(a,{file:null,checked:false,fix:null,model:null,an:null,shown:false,focus:null});S.hist=[];S.scr='orders';S.toast='ההזמנה נשמרה. אפשר להעלות קובץ מתוקן מכאן';render()}else{const a=S.a;if(ds.fix==='undoauto'){const an0=a.fixed&&a.fixed.an0;dropFix();if(an0)a.an=an0}else if(ds.fix==='undo'){a.fix=a.fixed?'auto':null;a.fixManual=false}else{startFix();return}
   render()}return}
+ if(ds.fixstop){stopFix();return}
  if(ds.cut){S.a.cut=ds.cut;render();return}
  if(ds.filesize){S.a.scale=S.a.scale===1?200:1;S.a.scaleSet=true;S.a.shown=false;render();return}
  if(ds.ascale){S.a.scale=+ds.ascale;S.a.scaleSet=true;S.a.shown=false;S.a.scErr='';S.a.order=null;render();return}
@@ -1016,7 +1032,7 @@ document.addEventListener('input',e=>{const z=e.target.dataset&&e.target.dataset
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.fz){render();return}if(e.target.id==='dl'&&e.target.value){S.deadline=e.target.value;S.a.day=S.b.day=S.p.day=null;render()}});
 document.addEventListener('input',e=>{if(e.target.id==='q'){const v=e.target.value.trim(),hit=SITES.find(s=>s.includes(v));if(v&&hit&&hit!==S.b.site){S.b.site=hit;const box=document.getElementById('sites');if(box)box.innerHTML=SITES.map(x=>`<button class="chip ${S.b.site===x?'on':''}" data-site="${x}">${x}</button>`).join('')}}});
 /* חיבור לקובץ live.js (האתר האמיתי). באב-טיפוס אין לו השפעה */
-window.MASSA_HOOK={S,SC,TABOF,PR,CK,esc,fmt,fmtD,svg,leftTxt,daysLeft,add,TODAY,aLines,sum,aEst,cutPlan,aParts,aExtra,aBodies,pBodies,pAn,offNames,lk,reviewRows,rInfo,usedCols,usedTex,aTotals,reliefOf,fzOf,mountLook,issues,fixedList,autoFix:()=>autoFix(),isSite,go,
+window.MASSA_HOOK={S,SC,TABOF,PR,CK,esc,fmt,fmtD,svg,leftTxt,daysLeft,add,TODAY,aLines,sum,aEst,cutPlan,aParts,aExtra,aBodies,pBodies,pAn,offNames,lk,reviewRows,rInfo,usedCols,usedTex,aTotals,reliefOf,fzOf,mountLook,issues,fixedList,startFix,isSite,go,
  get:n=>({shell,render,payA,aPayHTML})[n],
  set(n,f){if(n==='shell')shell=f;else if(n==='render')render=f;else if(n==='payA')payA=f;else if(n==='aPayHTML')aPayHTML=f}};
 render();
