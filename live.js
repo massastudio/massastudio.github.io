@@ -179,12 +179,12 @@ function gz(u8){return new Promise((res,rej)=>fflate.gzip(u8,{level:6},(err,out)
 function infillOf(){const a=S.a,x=a.an?MASSAEngine.infill(H.pAn?H.pAn():a.an,a.scale):null;return x?{pattern:x.k,density:x.density,why:x.why,save:Math.round(x.save*100)}:null}
 function supOf(){const q=S.a.sup;if(!q||!q.ok)return null;const r=q.r;return r?{need:true,type:r.type,plate:r.plate,areas:r.areas.length,free:r.areas.filter(x=>x.free).length,mm2:Math.round(r.area)}:{need:false}}
 function specOf(){const a=S.a,e=aEst(),B=H.pBodies(),T=aTotals();
- const bodies=B.slice(0,600).map(b=>{const l=lk(b.id);return {name:b.name,layer:b.layerName||'',color:l.c,texture:l.t}});
+ const bodies=B.slice(0,600).map(b=>{const l=lk(b.id);return {name:b.name,layer:b.layerName||'',color:l.c,texture:l.t==='smooth'&&!H.isCarved(b)?'smooth':H.isFuzz(b)||l.t==='stone'?l.t:'carved'}});
  const rr=reviewRows().map(r=>[r[0],String(r[1]).replace(/<[^>]*>/g,'')]);
  return {kind:a.kind,file:a.file,scale:a.scale,mat:'PLA',finish:'מאט',summary:rr,bodies,bodies_total:B.length,
-  colors:usedCols(),textures:Object.keys(usedTex()),fuzzy:Object.fromEntries(Object.keys(usedTex()).filter(k=>k==='rough'||k==='concrete').map(k=>[k,Object.assign({rough:{th:0.1,pd:0.2,mode:'contour'},concrete:{th:0.25,pd:0.4,mode:'contour'}}[k],(a.fz||{})[k]||{})])),site:H.isSite&&H.isSite()?a.site:null,relief:usedTex().stone&&H.fzOf?{stone:{th:H.fzOf('stone').th,pd:H.fzOf('stone').pd}}:null,day:a.day,split:!!a.split,recv:a.recv||'pickup',ship_zone:a.recv==='ship'?(a.shipZone==='other'?'other':'haifa'):null,
+  colors:usedCols(),textures:Object.keys(usedTex()),fuzzy:Object.fromEntries(Object.keys(usedTex()).filter(k=>(k==='rough'||k==='concrete')&&B.some(b=>H.isFuzz(b)&&lk(b.id).t===k)).map(k=>[k,Object.assign({rough:{th:0.1,pd:0.2,mode:'contour'},concrete:{th:0.25,pd:0.4,mode:'contour'}}[k],(a.fz||{})[k]||{})])),site:H.isSite&&H.isSite()?a.site:null,relief:usedTex().stone&&H.fzOf?{stone:{th:H.fzOf('stone').th,pd:H.fzOf('stone').pd}}:null,day:a.day,split:!!a.split,recv:a.recv||'pickup',ship_zone:a.recv==='ship'?(a.shipZone==='other'?'other':'haifa'):null,
   fix:a.fix||null,fix_pieces:a.fixed?a.fixed.pieces:null,fix_auto:a.fixed&&H.fixedList?H.fixedList(false):null,float:a.float&&a.float.list&&a.float.list.length&&a.model?[...new Set(a.float.list.filter(x=>B.some(b=>b.layer===x.layer)).map(x=>(a.model.layers[x.layer]||{}).name).filter(Boolean))]:null,fix_manual:!!a.fixManual,fix_list:a.fixManual&&a.an&&H.issues?H.issues().M.map(x=>String(x.t).replace(/<[^>]*>/g,'')):null,layers:a.model&&a.sel?a.sel.map(i=>a.model.layers[i]&&a.model.layers[i].name):null,
-  crop:a.cshape?{shape:a.cshape}:a.crect?{rect:a.crect}:null,deleted:(a.delStack||[]).length,rot:a.rot||null,infill:infillOf(),support:supOf(),
+  crop:a.cshape?{shape:a.cshape}:a.crect?{rect:a.crect}:null,deleted:(a.delStack||[]).length,rot:a.rot||null,infill:infillOf(),support:supOf(),carved:B.filter(b=>H.isCarved(b)&&(lk(b.id).t!=='stone'||H.facesOf(b.id).length)).length||null,
   plot:a.plotMode==='extract'?{keep_existing:a.keepExisting!==false,alts:(a.alts||[]).length,summary:(rr.find(r=>r[0]==='מגרש')||[])[1]||''}:null,
   est:{grams:Math.round(T.g),hours:T.h,parts:e?cutPlan(a,a.scale).parts+aExtra().parts:aParts().length}}}
 /* קובץ מוכן להדפסה: 3MF במילימטרים, בקנה המידה שנבחר, אחרי החיתוך, המחיקות והתיקונים.
@@ -196,8 +196,8 @@ async function buildPrint3mf(){const a=S.a;if(!a.model)return null;const B=H.pBo
  const used=[...new Set(B.map(b=>lk(b.id).c))],mi=Object.fromEntries(used.map((c,i)=>[c,i]));
  put(`<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n<metadata name="Title">MASSA 1:${a.scale}</metadata>\n<resources>\n<basematerials id="1">${used.map(c=>`<base name="${c}" displaycolor="${((CK[c]||CK.white)[2]).toUpperCase()}FF"/>`).join('')}</basematerials>\n`);
  const ids=[];
- for(let n=0;n<B.length;n++){const b=B[n],L=lk(b.id),t=L.t==='stone'&&H.reliefOf?H.reliefOf(b)||b.tris:b.tris,map=new Map(),idx=new Int32Array(t.length/3);let cnt=0;const id=n+2;
-  put(`<object id="${id}" type="model" name="body_${n+1}_${L.c}${L.t&&L.t!=='smooth'?'_'+L.t:''}" pid="1" pindex="${mi[L.c]}"><mesh><vertices>`);
+ for(let n=0;n<B.length;n++){const b=B[n],L=lk(b.id),fz=H.isFuzz(b),t=H.reliefOf(b)||b.tris,map=new Map(),idx=new Int32Array(t.length/3);let cnt=0;const id=n+2;
+  put(`<object id="${id}" type="model" name="body_${n+1}_${L.c}${fz||L.t==='stone'?'_'+L.t:H.isCarved(b)?'_carved':''}" pid="1" pindex="${mi[L.c]}"><mesh><vertices>`);
   for(let i=0,v=0;i<t.length;i+=3,v++){const x=t[i]*k+off[0],y=t[i+1]*k+off[1],z=t[i+2]*k+off[2],key=Math.round(x*1000)+','+Math.round(y*1000)+','+Math.round(z*1000);let j=map.get(key);
    if(j===undefined){j=cnt++;map.set(key,j);put(`<vertex x="${x.toFixed(3)}" y="${y.toFixed(3)}" z="${z.toFixed(3)}"/>`)}idx[v]=j}
   put(`</vertices><triangles>`);let nt=0;

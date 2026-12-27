@@ -22,17 +22,30 @@
     const t = Math.min(1, d / (0.2 * H)), e = 1 - (1 - t) * (1 - t), top = 0.72 + 0.28 * hash(c * 13 + id, row, 30);
     return Math.max(0, Math.min(1, e * (top + (vnoise(u / H * 2.6, v / H * 2.6, 9) - 0.5) * 0.3))); }
 
+  /* a rough surface with a direction: long low ridges along u, about P mm from ridge to ridge. concrete is calmer, with small pores */
+  function roughField(u, v, P, kind) { const c = kind === 'concrete', h = vnoise(u / ((c ? 4.5 : 3.2) * P), v / P, 41) * 0.68 + vnoise(u / (1.5 * P) + 9, v / (0.6 * P) + 5, 42) * 0.32, t = sm(Math.max(0, Math.min(1, (h - 0.27) / 0.46))); if (!c) return t;
+    const S = 5 * P, a = Math.floor(u / S), b = Math.floor(v / S), r = P * (0.35 + 0.35 * hash(a, b, 45)), x = u - (a + 0.2 + 0.6 * hash(a, b, 43)) * S, y = v - (b + 0.2 + 0.6 * hash(a, b, 44)) * S; return hash(a, b, 46) < 0.45 && x * x + y * y < r * r ? 0 : 0.35 + 0.65 * t; }
+
+  /* surfaces a person would point at: triangles that continue each other with a turn of up to 12 degrees (a flat roof slope, a whole curved wall). returns a number for every triangle */
+  function groups(tris, k) { const nT = tris.length / 9, G = new Int32Array(nT).fill(-1), ids = new Int32Array(nT * 3), vm = new Map(), N = new Float64Array(nT * 3), Q = 500, ox = tris[0], oy = tris[1], oz = tris[2]; let nv = 0;
+    for (let i = 0; i < nT * 3; i++) { const key = Math.round((tris[i * 3] - ox) * k * Q) + ',' + Math.round((tris[i * 3 + 1] - oy) * k * Q) + ',' + Math.round((tris[i * 3 + 2] - oz) * k * Q); let v = vm.get(key); if (v === undefined) vm.set(key, v = nv++); ids[i] = v; } vm.clear();
+    const E = new Map(), BIG = 67108864, ek = (a, b) => a < b ? a * BIG + b : b * BIG + a; for (let i = 0; i < nT; i++) { const p = i * 9, ux = tris[p + 3] - tris[p], uy = tris[p + 4] - tris[p + 1], uz = tris[p + 5] - tris[p + 2], vx = tris[p + 6] - tris[p], vy = tris[p + 7] - tris[p + 1], vz = tris[p + 8] - tris[p + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z); if (l) { N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l; } for (let j = 0; j < 3; j++) { const e = ek(ids[i * 3 + j], ids[i * 3 + (j + 1) % 3]), q = E.get(e); if (q) q.push(i); else E.set(e, [i]); } }
+    let g = 0; for (let s0 = 0; s0 < nT; s0++) { if (G[s0] >= 0) continue; const st = [s0]; G[s0] = g; while (st.length) { const i = st.pop(); for (let j = 0; j < 3; j++) { const q = E.get(ek(ids[i * 3 + j], ids[i * 3 + (j + 1) % 3])); if (q.length !== 2) continue; const m = q[0] === i ? q[1] : q[0]; if (G[m] < 0 && N[i * 3] * N[m * 3] + N[i * 3 + 1] * N[m * 3 + 1] + N[i * 3 + 2] * N[m * 3 + 2] > 0.978) { G[m] = g; st.push(m); } } } g++; } return G; }
+
   const wallArea = (tris, k) => { let A = 0; for (let i = 0; i < tris.length; i += 9) { const ux = tris[i + 3] - tris[i], uy = tris[i + 4] - tris[i + 1], uz = tris[i + 5] - tris[i + 2], vx = tris[i + 6] - tris[i], vy = tris[i + 7] - tris[i + 1], vz = tris[i + 8] - tris[i + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, L = Math.hypot(nx, ny, nz); if (L && Math.abs(nz) / L < 0.3) A += L / 2; } return A * k * k; };
   /* edge length to use so that all stone walls together stay under about maxTris triangles */
   const edgeFor = (area, maxTris) => Math.max(0.3, Math.sqrt(area * 10 / (maxTris || 600000)));
 
-  function stone(tris, k, o) {
+  const stone = (tris, k, o) => carve(tris, k, { edge: o.edge, base: { kind: 'stone', size: o.size, depth: o.depth, rot: o.rot || 0, walls: true } });
+  /* o.base: {kind, size, depth, rot, walls} for the whole body (walls: only the walls) or null. o.of[triangle] = index in o.specs, or -1. kind: stone, rough, concrete, smooth.
+     rot: degrees, from the horizontal of the surface (on a flat roof: from its longest side). faces that look down are never carved */
+  function carve(tris, k, o) {
     let vol = 0; for (let i = 0; i < tris.length; i += 9) { const a = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((j) => tris[i + j] - tris[j % 3]); vol += a[0] * (a[4] * a[8] - a[5] * a[7]) - a[1] * (a[3] * a[8] - a[5] * a[6]) + a[2] * (a[3] * a[7] - a[4] * a[6]); }
     /* a body whose faces point inwards still gets stones that stick out */
-    const H = o.size || 2, D = (o.depth || 0.4) * (vol < 0 ? -1 : 1), L = o.edge || 0.3, nT = tris.length / 9; if (!nT) return tris;
-    const ox = tris[0], oy = tris[1], oz = tris[2]; let X = [], Y = [], Z = []; const vm = new Map(), Q = 500; let T = [];
+    const SG = vol < 0 ? -1 : 1, L = o.edge || 0.3, specs = o.specs || [], nT = tris.length / 9; if (!nT) return tris;
+    const ox = tris[0], oy = tris[1], oz = tris[2]; let X = [], Y = [], Z = []; const vm = new Map(), Q = 500; let T = []; const ti = [];
     for (let i = 0; i < nT; i++) { const t = [0, 0, 0]; for (let j = 0; j < 3; j++) { const p = i * 9 + j * 3, x = (tris[p] - ox) * k, y = (tris[p + 1] - oy) * k, z = (tris[p + 2] - oz) * k, key = Math.round(x * Q) + ',' + Math.round(y * Q) + ',' + Math.round(z * Q); let id = vm.get(key); if (id === undefined) { id = X.length; vm.set(key, id); X.push(x); Y.push(y); Z.push(z); } t[j] = id; }
-      if (t[0] !== t[1] && t[1] !== t[2] && t[0] !== t[2]) T.push(t[0], t[1], t[2]); }
+      if (t[0] !== t[1] && t[1] !== t[2] && t[0] !== t[2]) { T.push(t[0], t[1], t[2]); ti.push(i); } }
     vm.clear(); const n0 = T.length / 3, NX = new Float64Array(n0), NY = new Float64Array(n0), NZ = new Float64Array(n0), wall = new Uint8Array(n0), BIG = 67108864;
     for (let i = 0; i < n0; i++) { const a = T[i * 3], b = T[i * 3 + 1], c = T[i * 3 + 2], ux = X[b] - X[a], uy = Y[b] - Y[a], uz = Z[b] - Z[a], vx = X[c] - X[a], vy = Y[c] - Y[a], vz = Z[c] - Z[a]; const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz); if (l > 1e-9) { NX[i] = nx / l; NY[i] = ny / l; NZ[i] = nz / l; if (Math.abs(NZ[i]) < 0.3) wall[i] = 1; } }
     const ek = (a, b) => a < b ? a * BIG + b : b * BIG + a, E = new Map();
@@ -41,14 +54,18 @@
     const F = new Int32Array(n0).fill(-1), fac = [], nb = (i, j) => { const q = E.get(ek(T[i * 3 + j], T[i * 3 + (j + 1) % 3])); return q && q.length === 2 ? (q[0] === i ? q[1] : q[0]) : -1; };
     for (let s = 0; s < n0; s++) { if (F[s] >= 0) continue; const id = fac.length, f = { nx: NX[s], ny: NY[s], nz: NZ[s], wall: !!wall[s], tr: [s], u0: null, on: false }; F[s] = id; fac.push(f); if (!NX[s] && !NY[s] && !NZ[s]) continue;
       for (let q = 0; q < f.tr.length; q++) for (let j = 0; j < 3; j++) { const m = nb(f.tr[q], j); if (m >= 0 && F[m] < 0 && NX[m] * f.nx + NY[m] * f.ny + NZ[m] * f.nz > 0.9995) { F[m] = id; f.tr.push(m); } } }
-    fac.forEach((f) => { const l = Math.hypot(f.nx, f.ny) || 1; f.tx = -f.ny / l; f.ty = f.nx / l; f.vs = 1 / l; });
+    fac.forEach((f) => { const l = Math.hypot(f.nx, f.ny); if (l > 0.02) { f.tx = -f.ny / l; f.ty = f.nx / l; } else { /* flat: along the longest side */ let b = 0; f.tx = 1; f.ty = 0; for (const t of f.tr) for (let j = 0; j < 3; j++) { const m = nb(t, j); if (m >= 0 && fac[F[m]] === f) continue; const p = T[t * 3 + j], q = T[t * 3 + (j + 1) % 3], x = X[q] - X[p], y = Y[q] - Y[p], d = Math.hypot(x, y); if (d > b + 1e-6) { b = d; const sg = x < -1e-9 || (Math.abs(x) <= 1e-9 && y < 0) ? -1 : 1; f.tx = sg * x / d; f.ty = sg * y / d; } } }
+      f.vs = 1 / (l || 1); let sp = null; for (const t of f.tr) { const q = o.of ? o.of[ti[t]] : -1; if (q >= 0) { sp = specs[q]; break; } } if (!sp && o.base && (f.wall || !o.base.walls)) sp = o.base; if (sp && (sp.kind === 'smooth' || f.nz * SG < -0.3 || !(f.nx || f.ny || f.nz))) sp = null; f.sp = sp; f.bx = -f.nz * f.ty; f.by = f.nz * f.tx; f.bz = f.nx * f.ty - f.ny * f.tx; });
+    const uvOf = (f, v) => f.wall ? [(f.u0 || 0) + X[v] * f.tx + Y[v] * f.ty, (Z[v] + oz * k) * f.vs] : [X[v] * f.tx + Y[v] * f.ty, X[v] * f.bx + Y[v] * f.by + Z[v] * f.bz];
     /* unroll the walls around the building, so stones continue around the corners; group facets that turn gently (curved walls) */
     const order = fac.map((f, i) => i).filter((i) => fac[i].wall).sort((a, b) => fac[b].tr.length - fac[a].tr.length); let gid = 0;
     order.forEach((s) => { if (fac[s].u0 !== null) return; fac[s].u0 = 0; fac[s].g = gid++; const st = [s];
       while (st.length) { const i = st.pop(), f = fac[i]; for (const t of f.tr) for (let j = 0; j < 3; j++) { const m = nb(t, j); if (m < 0) continue; const g = fac[F[m]]; if (F[m] === i || !g.wall || g.u0 !== null) continue; const a = T[t * 3 + j], b = T[t * 3 + (j + 1) % 3]; if (Math.abs(Z[a] - Z[b]) < 0.3 * Math.hypot(X[a] - X[b], Y[a] - Y[b])) continue;
         const px = (X[a] + X[b]) / 2, py = (Y[a] + Y[b]) / 2; g.u0 = f.u0 + px * f.tx + py * f.ty - (px * g.tx + py * g.ty); g.g = f.nx * g.nx + f.ny * g.ny > 0.85 ? f.g : gid++; st.push(F[m]); } } });
     const ext = {}; fac.forEach((f) => { if (!f.wall || f.u0 === null) return; const e = ext[f.g] || (ext[f.g] = [1e30, -1e30, 1e30, -1e30]); for (const t of f.tr) for (let j = 0; j < 3; j++) { const v = T[t * 3 + j], u = f.u0 + X[v] * f.tx + Y[v] * f.ty; e[0] = Math.min(e[0], u); e[1] = Math.max(e[1], u); e[2] = Math.min(e[2], Z[v]); e[3] = Math.max(e[3], Z[v]); } });
-    let any = false; fac.forEach((f) => { if (!f.wall || f.u0 === null) return; const e = ext[f.g]; if (e[1] - e[0] >= 1.1 * H && e[3] - e[2] >= 0.9 * H) { f.on = true; any = true; } }); if (!any) return tris;
+    let any = false; fac.forEach((f) => { if (!f.sp) return; let e; if (f.wall && f.u0 !== null) { const q = ext[f.g]; e = [q[0], q[1], (q[2] + oz * k) * f.vs, (q[3] + oz * k) * f.vs]; } else { e = [1e30, -1e30, 1e30, -1e30]; for (const t of f.tr) for (let j = 0; j < 3; j++) { const q = uvOf(f, T[t * 3 + j]); e[0] = Math.min(e[0], q[0]); e[1] = Math.max(e[1], q[0]); e[2] = Math.min(e[2], q[1]); e[3] = Math.max(e[3], q[1]); } }
+      const H = f.sp.size || 2; if (f.sp.kind === 'stone' && !(e[1] - e[0] >= 1.1 * H && e[3] - e[2] >= 0.9 * H)) return; const r = (f.sp.rot || 0) * Math.PI / 180; f.on = true; any = true; f.c = [(e[0] + e[1]) / 2, (e[2] + e[3]) / 2]; f.cs = Math.cos(r); f.sn = Math.sin(r); }); if (!any) return tris;
+    const high = (f, v) => { let [u, w] = uvOf(f, v); if (f.sn) { const a = u - f.c[0], b = w - f.c[1]; u = f.c[0] + a * f.cs + b * f.sn; w = f.c[1] - a * f.sn + b * f.cs; } const q = f.sp; return SG * (q.depth || 0.4) * (q.kind === 'stone' ? stoneField(u + 500, w + 500, q.size || 2) : roughField(u + 500, w + 500, q.size || 1, q.kind)); };
     /* edges that are open (or shared by 3+) stay where they were */
     const pin = new Set(); let P = new Set(); E.forEach((q, e) => { if (q.length !== 2) { P.add(e); pin.add(Math.floor(e / BIG)); pin.add(e % BIG); } }); E.clear();
     let FT = Array.from(F), T2, F2; const L2 = L * L, len2 = (a, b) => { const x = X[a] - X[b], y = Y[a] - Y[b], z = Z[a] - Z[b]; return x * x + y * y + z * z; };
@@ -64,11 +81,11 @@
     for (let i = 0; i < FT.length; i++) { const f = FT[i]; for (let j = 0; j < 3; j++) { const v = T[i * 3 + j]; if (first[v] < 0) first[v] = f; else if (first[v] !== f) { const q = more.get(v); if (!q) more.set(v, [first[v], f]); else if (!q.includes(f)) q.push(f); } } }
     const out = new Float32Array(T.length * 3), DX = new Float32Array(nv), DY = new Float32Array(nv), DZ = new Float32Array(nv);
     for (let v = 0; v < nv; v++) { if (first[v] < 0 || pin.has(v)) continue; const fs = more.get(v) || [first[v]]; if (!fs.some((f) => fac[f].on)) continue;
-      const cs = fs.map((i) => { const f = fac[i]; return [f.nx, f.ny, f.nz, f.on ? D * stoneField(f.u0 + X[v] * f.tx + Y[v] * f.ty + 500, (Z[v] + oz * k) * f.vs + 500, H) : 0]; }); let x = 0, y = 0, z = 0;
+      const cs = fs.map((i) => { const f = fac[i]; return [f.nx, f.ny, f.nz, f.on ? high(f, v) : 0]; }); let x = 0, y = 0, z = 0;
       for (let it = 0; it < (cs.length > 1 ? 24 : 1); it++) for (const c of cs) { const r = c[3] - (x * c[0] + y * c[1] + z * c[2]); x += r * c[0]; y += r * c[1]; z += r * c[2]; }
-      const m = Math.hypot(x, y, z), mm = 1.6 * Math.abs(D); if (m > mm) { x *= mm / m; y *= mm / m; z *= mm / m; } DX[v] = x; DY[v] = y; DZ[v] = z; }
+      const m = Math.hypot(x, y, z), mm = 1.6 * Math.max(...fs.map((i) => fac[i].on ? fac[i].sp.depth || 0.4 : 0)); if (m > mm) { x *= mm / m; y *= mm / m; z *= mm / m; } DX[v] = x; DY[v] = y; DZ[v] = z; }
     for (let i = 0; i < T.length; i++) { const v = T[i]; out[i * 3] = (X[v] + DX[v]) / k + ox; out[i * 3 + 1] = (Y[v] + DY[v]) / k + oy; out[i * 3 + 2] = (Z[v] + DZ[v]) / k + oz; }
     return out; }
 
-  const R = { stone, stoneField, wallArea, edgeFor }; if (typeof module !== 'undefined' && module.exports) module.exports = R; else root.MASSARelief = R;
+  const R = { stone, carve, groups, roughField, stoneField, wallArea, edgeFor }; if (typeof module !== 'undefined' && module.exports) module.exports = R; else root.MASSARelief = R;
 })(typeof window !== 'undefined' ? window : this);

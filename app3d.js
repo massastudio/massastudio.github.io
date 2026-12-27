@@ -250,8 +250,13 @@
   let B = null; // {key, meshes:[{id, mesh, edges}], onPick}
   /* what is under the pointer. bodies in `skip` (the ground of a site) are not picked but still hide what is behind them.
      tol: a near miss of up to so many pixels still counts, so small buildings are easy to hit */
+  let PF = -1; /* the triangle under the last pick */
+  const faceKey = (e) => B && B.onFace && (B.faceMode || ((e.ctrlKey || e.metaKey) && e.shiftKey));
+  /* a surface drawn over the model: the chosen ones and the one under the pointer */
+  function faceHL(which, tris, col) { const v = V; if (!v || !B) return; const k = 'fh' + which; if (B[k]) { v.group.remove(B[k]); B[k].geometry.dispose(); B[k].material.dispose(); B[k] = null; }
+    if (tris && tris.length) { const T = v.THREE, g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(tris, 3)); const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: col, side: T.DoubleSide, transparent: true, opacity: which ? 0.16 : 0.26, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, depthWrite: false })); m.position.set(-B.c.x, -B.c.y, -B.c.z); m.renderOrder = 4 + which; B[k] = m; v.group.add(m); } draw(); }
   function pickAt(x, y, r, tol) { const v = V, THREE = v.THREE, rc = new THREE.Raycaster(), vis = B.meshes.filter((m) => m.mesh.visible), a = vis.filter((m) => !B.skip.has(m.id)).map((m) => m.mesh), s = vis.filter((m) => B.skip.has(m.id)).map((m) => m.mesh);
-    const at = (px, py) => { rc.setFromCamera(new THREE.Vector2(px / r.width * 2 - 1, -py / r.height * 2 + 1), v.cam); const h = rc.intersectObjects(a, false)[0]; if (!h) return null; if (s.length) { const g = rc.intersectObjects(s, false)[0]; if (g && g.distance < h.distance) return null; } return h.object.userData.id; };
+    const at = (px, py) => { rc.setFromCamera(new THREE.Vector2(px / r.width * 2 - 1, -py / r.height * 2 + 1), v.cam); const h = rc.intersectObjects(a, false)[0]; if (!h) return null; PF = h.faceIndex; if (s.length) { const g = rc.intersectObjects(s, false)[0]; if (g && g.distance < h.distance) return null; } return h.object.userData.id; };
     let id = at(x, y); if (id !== null || !tol || !s.length) return id; for (const d of [tol / 2, tol]) for (let k = 0; k < 8; k++) { id = at(x + Math.cos(k * Math.PI / 4) * d, y + Math.sin(k * Math.PI / 4) * d); if (id !== null) return id; } return null; }
   /* bring one body to the middle of the view, seen from above enough to clear its neighbours */
   let fly = 0;
@@ -287,8 +292,8 @@
         const toModel = (e) => { const r = cv.getBoundingClientRect(), p = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(p, v.top ? v.ocam : v.cam);
           const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3(); if (!rc.ray.intersectPlane(pl, hit)) return null; return [hit.x + B.c.x, -hit.z + B.c.y]; };
         let rs = null, pd = null; /* pd: a point of the shape being dragged */
-        cv.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || v.top || !B || v.key[0] !== 'B' || e.buttons) return; const r = cv.getBoundingClientRect(), p = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), id = pickAt(e.clientX - r.left, e.clientY - r.top, r, 0); if (id !== B.hover || id !== null) hoverBody(id, e.clientX - r.left, e.clientY - r.top); });
-        cv.addEventListener('pointerleave', () => { if (B && v.top && B.mode === 'poly' && !pd && B.shape) { B.ghost = null; showPoly(); } if (B && B.hover !== null) hoverBody(null); });
+        cv.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || v.top || !B || v.key[0] !== 'B' || e.buttons) return; const r = cv.getBoundingClientRect(), p = new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), id = pickAt(e.clientX - r.left, e.clientY - r.top, r, 0); if (faceKey(e)) { if (B.hover !== null) hoverBody(null); B.onFace(id, PF, true); return; } if (B.fh1) faceHL(1, null); if (id !== B.hover || id !== null) hoverBody(id, e.clientX - r.left, e.clientY - r.top); });
+        cv.addEventListener('pointerleave', () => { if (B && v.top && B.mode === 'poly' && !pd && B.shape) { B.ghost = null; showPoly(); } if (B && B.fh1) faceHL(1, null); if (B && B.hover !== null) hoverBody(null); });
         cv.addEventListener('pointerdown', (e) => { d0 = [e.clientX, e.clientY, Date.now()]; if (v.top && v.nptr > 1) { if (rs) { rs = null; B.rect = B.rect0 || null; showRect(); draw(); } return; } if (v.top && B && B.mode === 'poly' && B.onShape && B.shape && e.button === 0) { const m = toModel(e), h = m && polyHit(m, e.pointerType !== 'mouse'); if (h) { pd = { i: h.i, edge: h.edge, moved: false, before: { pts: B.shape.pts.map((p) => p.slice()), closed: B.shape.closed } }; cv.style.cursor = 'grabbing'; } }
           if (v.top && B && B.onRect && B.mode === 'rect' && e.button === 0) { const m = toModel(e); if (m) { rs = m; B.rect0 = B.rect ? B.rect.slice() : null; } } });
         cv.addEventListener('pointermove', (e) => { if (pd && v.nptr > 1) { B.shape = pd.before; pd = null; showPoly(); return; }
@@ -302,9 +307,9 @@
             B.onShape({ pts: sh.pts.concat([c.p]), closed: false }, null, was); return; }
           if (rs && v.top && B && B.onRect && B.rect) { const r = B.rect; rs = null; if (r[2] - r[0] > 0 && r[3] - r[1] > 0) B.onRect(r); } rs = null; });
         cv.addEventListener('pointerup', (e) => { if (v.top || !d0 || !B || !B.onPick || v.key[0] !== 'B' || e.button !== 0 || v.multi) return; const moved = Math.hypot(e.clientX - d0[0], e.clientY - d0[1]); d0 = null; if (moved > 6) return;
-          const r = cv.getBoundingClientRect(); B.onPick(pickAt(e.clientX - r.left, e.clientY - r.top, r, e.pointerType === 'mouse' ? 8 : 16)); }); }
+          const r = cv.getBoundingClientRect(); const fk = faceKey(e), id = pickAt(e.clientX - r.left, e.clientY - r.top, r, e.pointerType === 'mouse' ? 8 : 16); if (fk) B.onFace(id, PF, false); else B.onPick(id); }); }
     }
-    B.onPick = onPick; B.onRect = opts.onRect || null; B.onShape = opts.onShape || null; B.mode = opts.mode || 'rect'; v.top = !!opts.top; if (!rectEq(B.rect, opts.rect)) { B.rect = opts.rect ? opts.rect.slice() : null; } B.shape = opts.shape || null; B.snap = null; B.ptSel = opts.ptSel === undefined ? null : opts.ptSel; B.noSnap = !!opts.noSnap; B.ghost = null; v.renderer.domElement.style.cursor = v.top && B.mode === 'poly' ? 'crosshair' : ''; if (B.mode === 'poly') { B.rect = null; } showRect(); showPoly();
+    B.onFace = opts.onFace || null; B.faceMode = !!opts.faceMode; B.onPick = onPick; B.onRect = opts.onRect || null; B.onShape = opts.onShape || null; B.mode = opts.mode || 'rect'; v.top = !!opts.top; if (!rectEq(B.rect, opts.rect)) { B.rect = opts.rect ? opts.rect.slice() : null; } B.shape = opts.shape || null; B.snap = null; B.ptSel = opts.ptSel === undefined ? null : opts.ptSel; B.noSnap = !!opts.noSnap; B.ghost = null; v.renderer.domElement.style.cursor = v.top && B.mode === 'poly' ? 'crosshair' : ''; if (B.mode === 'poly') { B.rect = null; } showRect(); showPoly();
     B.look = look; B.sel = selSet; B.strong = !!opts.strong; B.outline = !!opts.outline; B.accent = opts.accent === undefined ? 0x1E62C0 : opts.accent; B.skip = new Set(opts.skip || []); B.names = opts.names || {}; B.base = B.base || {};
     B.meshes.forEach((m) => { if (B.base[m.id] === undefined) B.base[m.id] = m.mesh.position.z; });
     v.el = el; el.innerHTML = ''; if (getComputedStyle(el).position === 'static') el.style.position = 'relative'; el.appendChild(v.renderer.domElement); if (!el.dataset.noz) el.appendChild(v.zb); V.fitRect = opts.fit || null;
@@ -315,9 +320,9 @@
   /* colours, selection and hover for the bodies view */
   function applyLook() { if (!B) return; /* nothing moves on hover: a raised body would hide its neighbours and show a false height */
     B.meshes.forEach((m) => { const L = B.look[m.id] || {}, mat = m.mesh.material, on = B.sel.has(m.id), hv = B.hover === m.id;
-      if (B.plan) { mat.color.set('#ffffff'); return; } mat.color.set(L.hex || '#f5f5f2'); const rt = L.tex === 'stone' && RELIEF ? RELIEF(m.id) : null; if (rt && m.rk !== rt) { m.rg && m.rg.dispose(); m.rg = new window.THREE.BufferGeometry(); m.rg.setAttribute('position', new window.THREE.BufferAttribute(rt, 3)); m.rg.setAttribute('uv', new window.THREE.BufferAttribute(new Float32Array(rt.length / 3 * 2), 2)); m.rg.setAttribute('wall', new window.THREE.BufferAttribute(new Float32Array(rt.length / 3), 1)); m.rk = rt; }
+      if (B.plan) { mat.color.set('#ffffff'); return; } mat.color.set(L.hex || '#f5f5f2'); const rt = (L.relief || L.tex === 'stone') && RELIEF ? RELIEF(m.id) : null; if (rt && m.rk !== rt) { m.rg && m.rg.dispose(); m.rg = new window.THREE.BufferGeometry(); m.rg.setAttribute('position', new window.THREE.BufferAttribute(rt, 3)); m.rg.setAttribute('uv', new window.THREE.BufferAttribute(new Float32Array(rt.length / 3 * 2), 2)); m.rg.setAttribute('wall', new window.THREE.BufferAttribute(new Float32Array(rt.length / 3), 1)); m.rk = rt; }
       if (!rt && m.rg) { m.rg.dispose(); m.rg = null; m.rk = null; } m.mesh.geometry = rt ? m.rg : m.g;
-      const tx = L.tex && L.tex !== 'smooth' && L.tex !== 'stone' ? texCanvas(L.tex) : null, mp = tx ? tx.map : null, bp = tx ? tx.bump : null; if (mat.map !== mp || mat.bumpMap !== bp) { mat.map = mp; mat.bumpMap = bp; mat.bumpScale = tx ? tx.bs * 2.5 : 1; mat.needsUpdate = true; } if (mat.userData.WK) mat.userData.WK.value = tx && tx.walls ? 1 : 0;
+      const tx = !rt && L.tex && L.tex !== 'smooth' && L.tex !== 'stone' ? texCanvas(L.tex) : null, mp = tx ? tx.map : null, bp = tx ? tx.bump : null; if (mat.map !== mp || mat.bumpMap !== bp) { mat.map = mp; mat.bumpMap = bp; mat.bumpScale = tx ? tx.bs * 2.5 : 1; mat.needsUpdate = true; } if (mat.userData.WK) mat.userData.WK.value = tx && tx.walls ? 1 : 0;
       if (B.outline) { const allSel = B.sel.size >= B.meshes.length, blue = hv || (on && !allSel); mat.emissive.set(0x000000); if (hv) mat.color.multiplyScalar(0.92); if (m.edges) { m.edges.material.color.set(blue ? B.accent : 0x1b2530); m.edges.material.opacity = hv ? 0.9 : blue ? 0.7 : allSel ? 0.3 : B.sel.size ? 0.14 : 0.3; } }
       else { mat.emissive.set(hv ? 0x1d4f91 : on ? (B.strong ? 0x7a3000 : 0x2e1200) : 0x000000);
       if (m.edges) { m.edges.material.color.set(hv ? 0x1E62C0 : on ? 0xD35400 : 0x1b2530); m.edges.material.opacity = hv || on ? 1 : 0.35; } }
@@ -330,5 +335,5 @@
     if (px === undefined) { B.tag.style.left = '50%'; B.tag.style.top = '8px'; B.tag.style.transform = 'translateX(-50%)'; }
     else { B.tag.style.transform = 'translate(-50%,-130%)'; B.tag.style.left = px + 'px'; B.tag.style.top = py + 'px'; } }
   window.addEventListener('resize', draw);
-  window.M3 = { load, mount, mountBodies, focusBody, hoverBody, fitTop, zoomBy, setFz, fzSwatch, setRelief };
+  window.M3 = { faceHL, load, mount, mountBodies, focusBody, hoverBody, fitTop, zoomBy, setFz, fzSwatch, setRelief };
 })();
