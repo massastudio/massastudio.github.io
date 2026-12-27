@@ -595,7 +595,7 @@
       const size = a.size.map((v) => v / s), cm3 = a.vol / Math.pow(s, 3) / 1000, grams = Math.max(1, Math.round(cm3 * (DENS[mat] || 1.24) * FILL));
       const parts = size.reduce((n, v) => n * Math.max(1, Math.ceil(v / BED_USE - 0.002)), 1); /* half a mm over is not another part */
       const hours = Math.max(0.5, Math.round((grams / GPH + parts * 0.25) * 2) / 2);
-      const thin = a.thick.filter((x) => x.d / s < MIN_WALL), minWall = a.thick.length ? Math.min(...a.thick.map((x) => x.d)) / s : null;
+      /* 0.95 and up reads and prints as 1.0 mm */ const thin = a.thick.filter((x) => x.d / s < MIN_WALL * 0.95), minWall = a.thick.length ? Math.min(...a.thick.map((x) => x.d)) / s : null;
       return { size, grams, parts, hours, thin: thin.length, thinShare: a.thick.length ? thin.length / a.thick.length : 0, thinPts: thin.slice(0, 400).map((x) => x.p), minWall, fits: parts === 1 };
     },
     /* quick estimate from per-layer volumes, for the layer screen */
