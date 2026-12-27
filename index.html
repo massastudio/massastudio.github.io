@@ -240,7 +240,7 @@ textarea{width:100%;font:inherit;border:1.5px solid #1B2530;border-radius:10px;p
 </div>
 <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="engine.js?v=36"></script>
+<script src="engine.js?v=37"></script>
 <script src="relief.js?v=1"></script>
 <script src="app3d.js?v=43"></script>
 <script>
@@ -281,7 +281,7 @@ const offNames=()=>{const B=aBodies(),o=[];[...new Set(B.map(b=>b.layerName))].f
 const offLayers=()=>{const a=S.a;if(!a.bkey||!a.bodies||!a.hid)return new Set();const on=new Set(),all=new Set();a.bodies.forEach(b=>{all.add(b.layer);if(!a.hid[b.id])on.add(b.layer)});return new Set([...all].filter(l=>!on.has(l)))};
 function pAn(){const a=S.a,an=a.an;if(!an||!a.model||!a.bkey||!a.bodies||!a.hid)return an;const off=a.bodies.filter(b=>a.hid[b.id]);if(!off.length||off.length===a.bodies.length)return an;const k=a.bkey+'|'+off.map(b=>b.id).join();
  if(a.pan&&a.pan.k===k&&a.pan.an===an)return a.pan.v;const f=MASSAEngine.UNIT_MM[a.model.units]||1,mn=[1/0,1/0,1/0],mx=[-1/0,-1/0,-1/0];let v=0,tot=0;a.bodies.forEach(b=>{tot+=b.vol||0;if(a.hid[b.id])return;v+=b.vol||0;const q=b.tris;for(let i=0;i<q.length;i+=3)for(let d=0;d<3;d++){const x=q[i+d]*f;if(x<mn[d])mn[d]=x;if(x>mx[d])mx[d]=x}});const size=mx.map((x,d)=>x-mn[d]);
- a.pan={k,an,v:Object.assign({},an,{vol:an.vol*v/(tot||1),size,bb:{mn,mx,size}})};return a.pan.v}
+ a.pan={k,an,v:Object.assign({},an,{vol:an.vol*v/(tot||1),areaK:v/(tot||1),size,bb:{mn,mx,size}})};return a.pan.v}
 const aParts=()=>{const e=aEst();if(e)return Array.from({length:Math.min(8,e.parts)},(_,i)=>String.fromCharCode(65+i));return S.a.scale===100?['A','B','C','D']:S.a.scale===200?['A','B']:['A']};
 const bParts=()=>S.b.scale===250?['A','B','C','D','E','F']:S.b.scale===500?['A','B','C']:['A'];
 const aCols=()=>[...new Set(aParts().map(p=>S.a.colors[p]||PAL[0]))];
@@ -485,9 +485,10 @@ function plotOK(){const a=S.a;if(a.plotMode!=='extract')return true;if(!rectInfo
 
 /* ---- סיכום ותשלום: בדיקה אחרונה, ביט, מדיניות ---- */
 
-function reviewRows(){const a=S.a,e=aEst(),B=pBodies(),cols=usedCols().map(c=>CK[c][1]),tx=Object.keys(usedTex()).map(t=>TX[t][0]),ri=rectInfo(),f=a.day?rInfo(a.day):null,P=e?cutPlan(a,a.scale):null;
+function reviewRows(){const a=S.a,e=aEst(),B=pBodies(),cols=usedCols().map(c=>CK[c][1]),tx=Object.keys(usedTex()).map(t=>TX[t][0]),ri=rectInfo(),f=a.day?rInfo(a.day):null,P=e?cutPlan(a,a.scale):null,inf=a.an?MASSAEngine.infill(pAn(),a.scale):null;
  const parts=(P?P.parts:aParts().length)+aExtra().parts;
  const rowsRest=()=>[...(offNames().length?[['לא יודפס',esc(offNames().join(', ')),'a_color']]:[]),['צבע וטקסטורה',`PLA מאט · ${cols.join(', ')}${tx.length?' · '+tx.join(', '):''}`,'a_color'],
+  ...(inf&&inf.k==='lightning'?[['מילוי פנימי','קל · מתאים למודל תצוגה, לא לקידוח או לניסור','']]:[]),
   ['מגרש',a.plotMode==='extract'&&ri?`נשלף · ${a.keepExisting!==false?'מצב קיים':''}${(a.alts||[]).length?(a.keepExisting!==false?' + ':'')+a.alts.length+' '+(a.alts.length>1?'חלופות':'חלופה'):''}`:'כל המודל','a_preview'],
   ['קבלה',a.day?`${a.recv==='ship'?'משלוח עד':'איסוף ב'}${fmt(a.day)}${f&&f.urgent?' · דחוף':''}`:'לא נבחר','a_date']];
  if(isSite()){const t=a.site;return [['אתר',`${esc(t.name)} · ${fmtN(t.w)} × ${fmtN(t.h)} מ׳`,'b_lib'],['מודל',`1:${t.scale} · ${t.parts>1?t.parts+' חלקים':'חלק אחד'} · ${fmtN(t.buildings)} מבנים${t.guessed?` · ל-${fmtN(t.guessed)} הקומות לא אומתו`:''}`,'b_model']].concat(rowsRest())}
@@ -495,7 +496,7 @@ function reviewRows(){const a=S.a,e=aEst(),B=pBodies(),cols=usedCols().map(c=>CK
   ['קנה מידה',`${scaleTxt(a.scale)}${e?' · '+dims(e.size.map(v=>v/10),'ס״מ'):''} · ${parts} ${parts>1?'חלקים':'חלק'}`,'a_scale'],
   ...rowsRest()]}
 function aPayHTML(){const a=S.a,l=aLines(),urg=a.day&&rInfo(a.day).urgent;
- let h=`${a.model?'<div class="pv" id="pvb" style="height:150px"></div>':''}<div class="rev">${reviewRows().map(r=>`<div class="rv"><span class="rk">${r[0]}</span><span class="rvv">${r[1]}</span><button class="lnk" data-review="${r[2]}" aria-label="שינוי ${r[0]}">שינוי</button></div>`).join('')}</div>`;
+ let h=`${a.model?'<div class="pv" id="pvb" style="height:150px"></div>':''}<div class="rev">${reviewRows().map(r=>`<div class="rv"><span class="rk">${r[0]}</span><span class="rvv">${r[1]}</span>${r[2]?`<button class="lnk" data-review="${r[2]}" aria-label="שינוי ${r[0]}">שינוי</button>`:''}</div>`).join('')}</div>`;
  h+=`<div class="lbl">מחיר</div>`+recHTML(l);
  h+=urg?`<div class="banner" role="status"><b>בקשה דחופה.</b> שולחים עכשיו בלי תשלום. נציג יאשר בצ'אט, ורק אז משלמים.</div>`:a.fix==='team'&&a.fixManual?`<div class="banner" role="status">המחיר סופי, חוץ מהתיקון הידני של הקובץ. מחיר התיקון נשלח לאישור לפני שמשלמים.</div>`:`<div class="banner ok">המחיר סופי ולא ישתנה אחרי ההדפסה</div>`;
  if(S.points)h+=`<button class="opt ${a.redeem?'on':''}" data-redeem="a"><span>לממש ${S.points} נקודות מהמועדון שלי<small>${S.points} ₪ הנחה</small></span><span>${a.redeem?'✓':''}</span></button>`;
@@ -1015,7 +1016,7 @@ document.addEventListener('input',e=>{const z=e.target.dataset&&e.target.dataset
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.fz){render();return}if(e.target.id==='dl'&&e.target.value){S.deadline=e.target.value;S.a.day=S.b.day=S.p.day=null;render()}});
 document.addEventListener('input',e=>{if(e.target.id==='q'){const v=e.target.value.trim(),hit=SITES.find(s=>s.includes(v));if(v&&hit&&hit!==S.b.site){S.b.site=hit;const box=document.getElementById('sites');if(box)box.innerHTML=SITES.map(x=>`<button class="chip ${S.b.site===x?'on':''}" data-site="${x}">${x}</button>`).join('')}}});
 /* חיבור לקובץ live.js (האתר האמיתי). באב-טיפוס אין לו השפעה */
-window.MASSA_HOOK={S,SC,TABOF,PR,CK,esc,fmt,fmtD,svg,leftTxt,daysLeft,add,TODAY,aLines,sum,aEst,cutPlan,aParts,aExtra,aBodies,pBodies,offNames,lk,reviewRows,rInfo,usedCols,usedTex,aTotals,reliefOf,fzOf,mountLook,issues,fixedList,autoFix:()=>autoFix(),isSite,go,
+window.MASSA_HOOK={S,SC,TABOF,PR,CK,esc,fmt,fmtD,svg,leftTxt,daysLeft,add,TODAY,aLines,sum,aEst,cutPlan,aParts,aExtra,aBodies,pBodies,pAn,offNames,lk,reviewRows,rInfo,usedCols,usedTex,aTotals,reliefOf,fzOf,mountLook,issues,fixedList,autoFix:()=>autoFix(),isSite,go,
  get:n=>({shell,render,payA,aPayHTML})[n],
  set(n,f){if(n==='shell')shell=f;else if(n==='render')render=f;else if(n==='payA')payA=f;else if(n==='aPayHTML')aPayHTML=f}};
 render();
@@ -1039,9 +1040,9 @@ document.addEventListener('focusin',e=>{const r=e.target.closest&&e.target.close
 <script src="qr.js?v=1"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="live.js?v=28"></script>
+<script src="live.js?v=29"></script>
 <script src="desk.js?v=23"></script>
 <script src="sitegeo.js?v=5"></script>
-<script src="site.js?v=7"></script>
+<script src="site.js?v=8"></script>
 </body>
 </html>

@@ -3,7 +3,9 @@
 (function (root) {
   'use strict';
   const BED = 256, BED_USE = 240;               // printer bed in mm, usable span per part
-  const DENS = { PLA: 1.24, PETG: 1.27 };       // g per cm3
+  const DENS = { PLA: 1.32, PETG: 1.27 };       // g per cm3 (PLA Matte, from the Bambu filament profile)
+  /* how much of the inside each infill really fills, at 15%. measured by slicing 8 models (houses, site, blocks, tower) with the X2D 0.20 mm Standard values */
+  const INF = { grid: 0.176, adaptivecubic: 0.139, lightning: 0.063 };
   const FILL = 0.35;                            // walls + infill share of the solid volume
   const GPH = 15;                               // grams printed per hour
   const MIN_WALL = 1;                           // mm, thinnest printable wall
@@ -258,7 +260,8 @@
       const d = [-nn[0], -nn[1], -nn[2]]; const [dist, hf] = hit(o, d, f);
       if (hf < 0 || !isFinite(dist)) continue;
       const hn = normalOf(t, hf * 9); if (hn[0] * d[0] + hn[1] * d[1] + hn[2] * d[2] < 0.3) continue; // must exit through the far side
-      let real = dist; if (dist < LIM) { real = solidAt(o, nn, dist); if (real < 0) continue; } out.push({ d: real, p: o, f }); }
+      let real = dist; if (dist < LIM) { real = solidAt(o, nn, dist); if (real < 0) continue; } out.push({ d: real, p: o, f, z: nn[2] }); }
+    if (!every) out.area = tot * out.length / n; /* outer surface that will really print */
     return out;
   }
   function rayTri(o, d, t, i) {
@@ -592,16 +595,29 @@
     },
     /* print figures for a scale (1:s) and material */
     estimate(a, s, mat) {
-      const size = a.size.map((v) => v / s), cm3 = a.vol / Math.pow(s, 3) / 1000, grams = Math.max(1, Math.round(cm3 * (DENS[mat] || 1.24) * FILL));
+      const size = a.size.map((v) => v / s), cm3 = a.vol / Math.pow(s, 3) / 1000, inf = E.infill(a, s), grams = Math.max(1, Math.round((inf ? inf.cm3 : cm3 * FILL) * (DENS[mat] || DENS.PLA)));
       const parts = size.reduce((n, v) => n * Math.max(1, Math.ceil(v / BED_USE - 0.002)), 1); /* half a mm over is not another part */
       const hours = Math.max(0.5, Math.round((grams / GPH + parts * 0.25) * 2) / 2);
       /* 0.95 and up reads and prints as 1.0 mm */ const thin = a.thick.filter((x) => x.d / s < MIN_WALL * 0.95), minWall = a.thick.length ? Math.min(...a.thick.map((x) => x.d)) / s : null;
       return { size, grams, parts, hours, thin: thin.length, thinShare: a.thick.length ? thin.length / a.thick.length : 0, thinPts: thin.slice(0, 400).map((x) => x.p), minWall, fits: parts === 1 };
     },
+    /* what is inside the model at 1:s, in cm3 of print: `shell` prints solid (2 wall loops, 5 top and 3 bottom layers, the X2D 0.20 mm Standard profile), `inner` gets infill */
+    inside(a, s) {
+      const T = a.skin || a.thick, V = a.vol / Math.pow(s, 3) / 1000; if (!T.length || !(T.area > 0) || !(V > 0)) return null; let q = 0;
+      T.forEach((x) => { const t = x.z > 0.7 ? 1 : x.z < -0.7 ? 0.6 : 0.87; q += Math.min(t, x.d / s / 2); });
+      const shell = Math.min(V, T.area * (a.areaK || 1) / (s * s) * q / T.length / 1000); return { shell, inner: V - shell };
+    },
+    /* the infill for a model at 1:s. Lightning holds only the top surfaces, so it saves the most and is weak inside: right for display models with a lot inside.
+       Adaptive Cubic links the walls: for a tall narrow model, or when there is little inside and nothing to gain. save = share of the weight compared with Grid */
+    infill(a, s) {
+      const q = E.inside(a, s); if (!q) return null; const z = a.size, w = (k) => q.shell + INF[k] * q.inner, tall = z[2] > 2 * Math.min(z[0], z[1]), gain = (w('adaptivecubic') - w('lightning')) / w('grid');
+      const k = !tall && gain >= 0.1 ? 'lightning' : 'adaptivecubic'; return { k, density: 15, why: k === 'lightning' ? 'save' : tall ? 'tall' : 'little', save: 1 - w(k) / w('grid'), cm3: w(k) };
+    },
+    skin(model, sel) { const f = UNIT_MM[model.units] || 1, t = concat(model.layers.filter((_, i) => sel.includes(i))); if (f !== 1) for (let i = 0; i < t.length; i++) t[i] *= f; return thickness(t, bbox(t)); },
     /* quick estimate from per-layer volumes, for the layer screen */
     quick(model, sel, s, mat) {
       const f = UNIT_MM[model.units] || 1; let vol = 0; sel.forEach((i) => { vol += model.layers[i].vol; });
-      const cm3 = vol * f * f * f / Math.pow(s, 3) / 1000, grams = Math.max(1, Math.round(cm3 * (DENS[mat] || 1.24) * FILL));
+      const cm3 = vol * f * f * f / Math.pow(s, 3) / 1000, grams = Math.max(1, Math.round(cm3 * (DENS[mat] || DENS.PLA) * FILL));
       return { grams, hours: Math.max(0.5, Math.round((grams / GPH) * 2) / 2) };
     },
     bodies,
