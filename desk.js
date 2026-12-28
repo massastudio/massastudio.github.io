@@ -21,7 +21,7 @@ body.desk #dk{display:grid;grid-template-rows:64px minmax(0,1fr);height:100vh;co
 .dk-logo span{font-weight:300;opacity:.35;margin:0 10px}
 .dk-nav{display:flex;gap:4px}
 .dk-nav button,.dk-acc{font:inherit;font-size:14px;background:none;border:0;border-radius:980px;padding:7px 14px;color:#1F1C1A;cursor:pointer}
-.dk-nav button[aria-current="page"]{background:rgba(31,28,26,.07);font-weight:500}
+.dk-nav button[aria-current="page"],.dk-acc[aria-current="page"]{background:rgba(31,28,26,.07);font-weight:500}
 .dk-nav button:hover,.dk-acc:hover{background:rgba(31,28,26,.05)}
 .dk-acc{justify-self:end;display:flex;align-items:center;gap:8px}
 .dk-main{position:relative;display:grid;grid-template-columns:420px minmax(0,1fr);min-height:0;overflow:clip}
@@ -178,6 +178,23 @@ body.desk #dk{display:grid;grid-template-rows:64px minmax(0,1fr);height:100vh;co
 .opan dt{color:#6E6761}
 .opan-note{margin-top:20px;padding:12px 16px;border-radius:12px;background:#FBEDE5;color:#8A3412;max-width:720px}
 .opan-empty{height:100%;display:grid;place-items:center;color:#6E6761;font-size:16px}
+/* עמוד שלם: מועדון, וכל מסך שאינו שלב בהזמנה. התוכן שלו ממלא את כל הרוחב */
+#dk[data-mode="page"] .dk-main{grid-template-columns:minmax(0,1fr)}#dk[data-mode="page"] #dkB{display:none}
+#dk[data-mode="page"] #dkA,#dk[data-mode="acct"] #dkA{background:none;box-shadow:none}
+#dk[data-mode="page"] #dkA .top,#dk[data-mode="acct"] #dkA .top{display:none}
+#dk[data-mode="page"] #dkA .screen{padding:0}#dk[data-mode="page"] #dkA .body{padding:clamp(20px,3.6vh,40px) var(--m) 24px;max-width:none}
+#dk[data-mode="page"] #dkA .cl .btn{width:auto;padding:0 32px}
+#dk[data-mode="page"] #dkA .body>h2{font-size:30px}#dk[data-mode="page"] #dkA .empty{padding:6px 0 0;text-align:right}#dk[data-mode="page"] #dkA .empty .btn{width:auto;padding:0 32px}
+/* החשבון: תפריט קבוע מימין, והתוכן של מה שנבחר לידו */
+#dk[data-mode="acct"] .dk-main{grid-template-columns:260px minmax(0,640px);gap:clamp(40px,6vw,96px);justify-content:center}
+#dk[data-mode="acct"] #dkB{order:-1;overflow:auto;padding:clamp(28px,6vh,64px) 0 24px;display:block}
+#dk[data-mode="acct"] #dkA .screen{padding:0}#dk[data-mode="acct"] #dkA .body{padding:clamp(28px,6vh,64px) 4px 40px;max-width:none}
+#dk[data-mode="acct"] #dkA .body>h2{font-size:30px;margin:0 0 6px}#dk[data-mode="acct"] #dkA .body>.sub{font-size:16px;margin-bottom:22px}
+#dk[data-mode="acct"] #dkA #pfform{max-width:420px}#dk[data-mode="acct"] #dkA .btn{width:max-content!important;padding:0 36px;margin-top:8px}#dk[data-mode="acct"]:not(.solo) #dkA .body:has(#pfform)>.sub{display:none}#dk[data-mode="acct"] #dkA .list{border:1px solid #E1DAD3}#dk[data-mode="acct"] #dkA .btn+.sub{text-align:right!important}#dk[data-mode="acct"] #dkA .body>h2{margin-bottom:14px}
+#dk[data-mode="acct"].solo .dk-main{grid-template-columns:minmax(0,480px)}#dk[data-mode="acct"].solo #dkB{display:none}
+.ac-w{padding:0 14px 18px;margin-bottom:10px;border-bottom:1px solid #E1DAD3}.ac-w b{display:block;font-size:20px;font-weight:700;overflow-wrap:anywhere}.ac-w small{display:block;font-size:14px;color:#6E6761;overflow-wrap:anywhere;text-align:right}
+.ac-n{display:grid;gap:2px}.ac-n button{font:inherit;font-size:16px;text-align:right;background:none;border:0;border-radius:12px;padding:11px 14px;color:#1F1C1A;cursor:pointer}.ac-n button:hover{background:rgba(31,28,26,.05)}.ac-n button[aria-current="page"]{background:rgba(31,28,26,.07);font-weight:500}
+.ac-n .ac-x{margin-top:10px;color:#6E6761}
 body.desk button:focus-visible,body.desk a:focus-visible{outline:3px solid #F26B38;outline-offset:2px}
 @media (max-height:720px){.h2 h1{font-size:44px}}
 @media (prefers-reduced-motion:reduce){.plate-in,.plate-dz,#dkA,.how{transition:none}}
@@ -271,10 +288,14 @@ function syncB(){const a=S.a;if(S.scr==='b_lib'||S.scr==='b_model'){stageEl();re
  if(!a.file){const pl=B.querySelector('.uhero .plate');if(!pl)B.innerHTML=userHome();else pl.outerHTML=plateHTML();return}
  B.innerHTML=`<div class="dk-stage">${plateHTML()}</div>`}
 
+/* החשבון: מה שבוחרים בתפריט מוצג לידו */
+const ACCT=['menu','profile','info'],ORD=['orders','track','quote','a_bit','feedback'];
+function acctNav(){const w=window.__massaWho?window.__massaWho():{},I=[['','הפרטים שלי'],...['חומרים ומחירים','איך זה עובד','מדיניות ביטול והחזרים','עזרה ומשוב'].map(x=>[x,x])];
+ return `<div class="ac-w"><b>${esc(w.name||'')}</b><small dir="ltr">${esc(w.email||'')}</small></div><nav class="ac-n" aria-label="החשבון שלי">${I.map(([k,t])=>`<button ${k?`data-info="${k}"`:'data-go="profile"'} ${(k?S.scr==='info'&&S.info===k:S.scr==='profile')?'aria-current="page"':''}>${t}</button>`).join('')}<button class="ac-x" data-logout="1">יציאה מהחשבון</button></nav>`}
 const STEPS=['נשלחה לתמחור','מחיר סופי ואישור','בהכנה ובהדפסה','מוכן','נמסר'];
 function stepOf(st){return st==='quote'?0:['unpaid','paywait'].includes(st)?1:['queued','prep','printing','finishing'].includes(st)?2:['ready','shipped'].includes(st)?3:st==='delivered'?4:-1}
 function orderPanel(){const O=S.orders||[];if(!O.length)return `<div class="opan-empty">עוד אין הזמנות. הזמנה חדשה מתחילה בסרגל למעלה.</div>`;
- const id=S.scr==='track'&&S.track?S.track.id:S.scr==='quote'?S.quoteId:S.scr==='a_bit'?S.payId:null;
+ const id=S.scr==='track'&&S.track?S.track.id:S.scr==='quote'?S.quoteId:S.scr==='a_bit'?S.payId:S.scr==='feedback'&&S.track?S.track.id:null;
  const o=O.find(x=>x.id===id)||O.find(x=>x.state!=='past')||O[0],r=o.db||{},k=stepOf(r.status),sum=(r.spec&&r.spec.summary)||[];
  const line=window.__massaStLine?window.__massaStLine(o):'';
  return `<section class="opan" aria-label="פרטי ההזמנה"><div class="opan-h"><div class="opan-x" aria-hidden="true">${esc((o.ext||'3D').toUpperCase())}</div><div><h2>${esc(o.name)}</h2><small>#${o.id} · ${o.price} ₪${o.arr?` · ${o.recv==='ship'?'יגיע עד':'מוכן לאיסוף'} ${H.fmt(o.arr)}`:''}</small></div></div>
@@ -288,13 +309,17 @@ function sync(){if(!on)return;const u=isUser();
  root.dataset.mode=u?'work':'hero';
  const tab=S.scr==='a_bit'?'orders':S.scr.startsWith('a_')?(S.scr!=='a_upload'&&H.isSite&&H.isSite()?'b_lib':'a_upload'):S.scr.startsWith('b_')?'b_lib':S.scr;
  root.querySelectorAll('.dk-nav button').forEach(b=>b.setAttribute('aria-current',(u?b.dataset.tab===tab:b.dataset.tab==='home')?'page':'false'));
+ {const c=root.querySelector('.dk-acc'),h=A.querySelector('.body>h2');c.setAttribute('aria-current',u&&ACCT.includes(S.scr)?'page':'false');root.classList.toggle('solo',S.scr==='profile'&&!!h&&h.textContent!=='הפרטים שלי')}
  root.querySelector('.dk-acc span').textContent=u?'החשבון שלי':'כניסה';
  setInert();
  {const pr=A.querySelector('.prog');if(pr){const n=pr.children.length,k=pr.querySelectorAll('.on').length;pr.setAttribute('data-l','שלב '+k+' מתוך '+n)}}
  if(!u){if(heroBuilt!=='out'){vkey=null;B.innerHTML=heroHTML()+HOW;heroBuilt='out';runHero();setInert()}return}
  if(S.scr==='home'){root.dataset.mode='uhome';if(heroBuilt!=='in'){vkey=null;B.innerHTML=heroHTML(true);heroBuilt='in';runHero()}const p=B.querySelector('.uh');if(p)p.innerHTML=userPanel();const q=B.querySelector('.us');if(q)q.innerHTML=statusCol();return}
  heroBuilt=false;
- if(['orders','track','quote','a_bit'].includes(S.scr)){vkey=null;B.innerHTML=orderPanel();return}
+ if(S.scr==='menu'){S.scr='profile';H.get('render')();return}
+ if(ACCT.includes(S.scr)){root.dataset.mode='acct';vkey=null;B.innerHTML=acctNav();return}
+ if(ORD.includes(S.scr)&&(S.orders||[]).length){vkey=null;B.innerHTML=orderPanel();return}
+ if(!/^[ab]_/.test(S.scr)||S.scr==='a_bit'){root.dataset.mode='page';vkey=null;B.innerHTML='';return}
  syncB()}
 
 function setInert(){const u=isUser(),h=root.querySelector('.how');A.inert=!u&&!root.classList.contains('auth');if(h)h.inert=!root.classList.contains('how')}
@@ -308,7 +333,7 @@ function take(f){const inp=document.getElementById('fin');if(!inp||!f)return;
 function build(){const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
  root=document.createElement('div');root.id='dk';root.setAttribute('dir','rtl');
  root.innerHTML=`<input type="file" id="fin" hidden accept=".3dm,.skp,.rvt,.stl,.obj,.3mf"><header class="dk-top"><button class="dk-logo" data-tab="home" aria-label="מסה MASSA, לדף הבית"><img src="img/mark.svg?v=1" alt="" width="37" height="36">מסה<span aria-hidden="true">|</span>MASSA</button>
- <nav class="dk-nav" aria-label="ניווט ראשי"><button data-tab="home">בית</button><button data-tab="a_upload">הזמנה חדשה</button><button data-tab="b_lib">ספריית אתרים</button><button data-tab="orders">ההזמנות שלי</button></nav>
+ <nav class="dk-nav" aria-label="ניווט ראשי"><button data-tab="home">בית</button><button data-tab="a_upload">הזמנה חדשה</button><button data-tab="b_lib">ספריית אתרים</button><button data-tab="orders">ההזמנות שלי</button><button data-tab="path">המועדון</button></nav>
  <button class="dk-acc" data-dkacc="1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>כניסה</span></button></header>
  <main class="dk-main"><aside id="dkA" aria-label="שלבי ההזמנה"><button class="dkA-close" data-dkclose="1" aria-label="סגירה">✕</button></aside><section id="dkB" aria-label="המודל"></section><div class="dk-scrim" data-dkclose="1"></div></main>`;
  document.body.prepend(root);A=root.querySelector('#dkA');B=root.querySelector('#dkB');phone=document.querySelector('.phone');stage=document.querySelector('.stage');
@@ -320,8 +345,8 @@ function build(){const st=document.createElement('style');st.textContent=css;doc
   if(d.dkcal!==undefined){e.preventDefault();e.stopPropagation();calOpen=d.dkcal!=='0'&&!calOpen?true:d.dkcal==='0'?false:!calOpen;if(calOpen)calM=null;H.get('render')();return}
   if(d.dkmon){e.preventDefault();e.stopPropagation();calM=new Date(calM.getFullYear(),calM.getMonth()+(+d.dkmon),1);H.get('render')();return}
   if(d.dkday!==undefined){e.preventDefault();e.stopPropagation();calOpen=false;setDeadline(d.dkday);return}
-  if(d.dkacc){e.preventDefault();e.stopPropagation();if(!u){openAuth('signin');return}S.hist=[];S.scr='menu';H.get('render')();return}
-  if(d.tab&&!u){e.preventDefault();e.stopPropagation();if(d.tab==='home'){closeAll();return}pendingTab=d.tab;openAuth('signin',NEED)}
+  if(d.dkacc){e.preventDefault();e.stopPropagation();if(!u){openAuth('signin');return}S.hist=[];S.scr='profile';H.get('render')();return}
+  if(d.tab&&!u){e.preventDefault();e.stopPropagation();if(d.tab==='home'){closeAll();return}pendingTab=d.tab;openAuth('signin',d.tab==='path'?'הנקודות שמורות בחשבון. אחרי הכניסה המועדון ייפתח.':NEED)}
  },true);
  addEventListener('keydown',e=>{if(on&&e.key==='Escape'){if(calOpen){calOpen=false;H.get('render')();return}closeAll()}});
  let depth=0;const files=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('Files');

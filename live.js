@@ -16,6 +16,7 @@ S.orders=[];S.plots=[];S.points=0;S.path=0;S.deadline=null;S.scr='home';
 TABOF.login='home';TABOF.profile='home';TABOF.quote='orders';
 const PHONE_RE=/^(?:\+972|0)(?:5\d|[2-4]|[89]|7\d)\d{7}$/;
 const normPhone=v=>String(v||'').replace(/[\s\-()]/g,'');
+window.__massaWho=()=>({name:L.prof&&L.prof.full_name||'',email:L.user?L.user.email:''});
 const needProfile=()=>!L.prof||!(L.prof.full_name||'').trim()||!(L.prof.phone||'').trim();
 const firstName=()=>((L.prof&&L.prof.full_name)||'').trim().split(/\s+/)[0]||'';
 
@@ -36,7 +37,7 @@ async function loadProfile(){const {data}=await sb.from('profiles').select('*').
  S.points=L.prof?L.prof.points:0;S.deadline=L.prof&&L.prof.deadline||null}
 async function loadOrders(){const {data,error}=await sb.from('orders').select('*').eq('student_id',L.user.id).order('created_at',{ascending:false});
  if(error)return;L.rows=data||[];S.orders=L.rows.map(mapRow);
- S.path=Math.max(S.points,L.rows.filter(r=>r.status==='delivered').reduce((s,r)=>s+(r.earn_points||0),0));
+ S.path=Math.max(S.points,L.rows.filter(r=>r.status==='delivered').reduce((s,r)=>s+(r.earn_points||0)+(r.app_rating!=null?5:0),0));
  if(S.track&&S.track.id){const o=S.orders.find(x=>x.id===S.track.id);if(o)syncTrack(o)}}
 /* קישור הביט של הסטודיו, מההגדרות במערכת הניהול */
 async function loadBit(){const {data,error}=await sb.from('settings').select('key,value').eq('key','bit').maybeSingle();S.bitErr=!!error;if(error){if(S.scr==='a_bit')render();return}S.bitLink=massaBitLink(data&&data.value&&data.value.link);S.bitReady=true;if(S.scr==='a_bit')render()}
@@ -76,7 +77,7 @@ SC.login=()=>{const g=L.login;
   <p class="sub" style="margin-top:16px">יש כבר חשבון? <button class="lnk" data-lgmode="signin">כניסה</button></p>`};
 };
 SC.profile=()=>{const p=L.prof||{},first=needProfile(),f=L.pf;
- return {title:first?'עוד רגע מתחילים':'פרופיל',sub:first?'פעם אחת בלבד. כך נדע למי שייכת ההזמנה ואיך ליצור איתך קשר כשהמודל מוכן.':`<span dir="ltr">${esc(L.user?L.user.email:'')}</span>`,body:`<form id="pfform" novalidate>
+ return {title:first?'עוד רגע מתחילים':'הפרטים שלי',sub:first?'פעם אחת בלבד. כך נדע למי שייכת ההזמנה ואיך ליצור איתך קשר כשהמודל מוכן.':`<span dir="ltr">${esc(L.user?L.user.email:'')}</span>`,body:`<form id="pfform" novalidate>
   <div class="lbl">שם מלא</div><div class="field big"><input id="pfn" autocomplete="name" maxlength="80" value="${esc(f.n!=null?f.n:p.full_name||'')}" aria-label="שם מלא" style="width:100%"></div>
   <div class="lbl">טלפון נייד</div><div class="field big"><input id="pfp" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="16" placeholder="050-1234567" value="${esc(f.p!=null?f.p:p.phone||'')}" aria-label="טלפון נייד" style="width:100%"></div>
   <p class="sub" style="font-size:13px;margin:4px 0 10px">משמש רק ליצירת קשר על ההזמנות שלך.</p>
