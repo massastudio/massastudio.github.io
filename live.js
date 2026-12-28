@@ -196,12 +196,11 @@ async function buildPrint3mf(){const a=S.a;if(!a.model)return null;const B=H.pBo
  const used=[...new Set(B.map(b=>lk(b.id).c))],mi=Object.fromEntries(used.map((c,i)=>[c,i]));
  put(`<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n<metadata name="Title">MASSA 1:${a.scale}</metadata>\n<resources>\n<basematerials id="1">${used.map(c=>`<base name="${c}" displaycolor="${((CK[c]||CK.white)[2]).toUpperCase()}FF"/>`).join('')}</basematerials>\n`);
  const ids=[];
- for(let n=0;n<B.length;n++){const b=B[n],L=lk(b.id),t=(await H.reliefPrint(b))||b.tris,map=new Map(),idx=new Int32Array(t.length/3);let cnt=0;const id=n+2;
+ for(let n=0;n<B.length;n++){const b=B[n],L=lk(b.id),t=(await H.reliefPrint(b))||b.tris,m=MASSAEngine.solidMesh(t,k,off),nt=m.idx.length/3,id=n+2;
   put(`<object id="${id}" type="model" name="body_${n+1}_${L.c}${L.t!=='smooth'?'_'+L.t:H.isCarved(b)?'_carved':''}" pid="1" pindex="${mi[L.c]}"><mesh><vertices>`);
-  for(let i=0,v=0;i<t.length;i+=3,v++){const x=t[i]*k+off[0],y=t[i+1]*k+off[1],z=t[i+2]*k+off[2],key=Math.round(x*1000)+','+Math.round(y*1000)+','+Math.round(z*1000);let j=map.get(key);
-   if(j===undefined){j=cnt++;map.set(key,j);put(`<vertex x="${x.toFixed(3)}" y="${y.toFixed(3)}" z="${z.toFixed(3)}"/>`)}idx[v]=j}
-  put(`</vertices><triangles>`);let nt=0;
-  for(let v=0;v<idx.length;v+=3)if(idx[v]!==idx[v+1]&&idx[v+1]!==idx[v+2]&&idx[v]!==idx[v+2]){put(`<triangle v1="${idx[v]}" v2="${idx[v+1]}" v3="${idx[v+2]}"/>`);nt++}
+  for(const q of m.pts)put(`<vertex x="${+m.p[q].toFixed(4)}" y="${+m.p[q+1].toFixed(4)}" z="${+m.p[q+2].toFixed(4)}"/>`);
+  put(`</vertices><triangles>`);
+  for(let v=0;v<m.idx.length;v+=3)put(`<triangle v1="${m.idx[v]}" v2="${m.idx[v+1]}" v3="${m.idx[v+2]}"/>`);
   put(`</triangles></mesh></object>\n`);if(nt)ids.push(id);if(n%20===19)await new Promise(r=>setTimeout(r,0))}
  put(`</resources>\n<build>${ids.map(i=>`<item objectid="${i}"/>`).join('')}</build>\n</model>\n`);flush();
  let tot=0;chunks.forEach(c=>tot+=c.length);const model=new Uint8Array(tot);let o=0;chunks.forEach(c=>{model.set(c,o);o+=c.length});

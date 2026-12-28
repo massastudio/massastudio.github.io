@@ -202,7 +202,7 @@ uint hs0(ivec3 p){uint h=uint(p.x)*374761393u^uint(p.y)*668265263u^uint(p.z)*127
 float hs(ivec3 p){return float(hs0(p)>>8)/16777216.0;}
 float sm3(float t){return t*t*(3.0-2.0*t);}
 float vn(vec2 p,int s){ivec2 i=ivec2(floor(p));float a=sm3(p.x-floor(p.x)),b=sm3(p.y-floor(p.y));return mix(mix(hs(ivec3(i,s)),hs(ivec3(i+ivec2(1,0),s)),a),mix(hs(ivec3(i+ivec2(0,1),s)),hs(ivec3(i+ivec2(1,1),s)),a),b);}
-float field(vec2 p,float size,bool c){float P=size*0.5,q=c?4.0:5.0,h=vn(vec2(p.x/(q*P),p.y/P),41)*0.6+vn(vec2(p.x/(q*0.45*P)+9.0,p.y/(0.75*P)+5.0),42)*0.4,t=sm3(clamp((h-0.25)/0.5,0.0,1.0));if(!c)return t;
+float field(vec2 p,float size,bool c){float P=size*0.5,q=c?3.0:3.5,h=vn(vec2(p.x/(q*P),p.y/P),41)*0.6+vn(vec2(p.x/(q*0.45*P)+9.0,p.y/(0.75*P)+5.0),42)*0.4,t=sm3(clamp((h-0.25)/0.5,0.0,1.0));if(!c)return t;
  float S=5.0*P;ivec2 a=ivec2(floor(p/S));float r=P*(0.35+0.35*hs(ivec3(a,45)));vec2 d=p-(vec2(a)+0.2+0.6*vec2(hs(ivec3(a,43)),hs(ivec3(a,44))))*S;return hs(ivec3(a,46))<0.45&&dot(d,d)<r*r?0.0:0.35+0.65*t;}
 `, FIELDN = `
 #include <normal_fragment_maps>
