@@ -1,6 +1,7 @@
 /* מסה: הבדיקה והתיקון של המודל רצים כאן, ברקע, כדי שהדף לא ייתקע גם בקובץ כבד */
-importScripts('engine.js' + self.location.search);
-onmessage = (e) => { const { id, op, model, sel, scale, mat, an } = e.data, E = self.MASSAEngine, step = (s) => postMessage({ id, step: s });
+importScripts('engine.js' + self.location.search, 'relief.js' + self.location.search);
+onmessage = (e) => { if (e.data.op === 'carve') { const d = e.data; try { const t = self.MASSARelief.carve(d.tris, d.k, d.o), p = { tris: t, h: t.h || null, g: t.g || null, n: t.n || null }; postMessage({ id: d.id, ok: p }, t.h ? Object.values(p).filter(Boolean).map((a) => a.buffer) : []); } catch (x) { postMessage({ id: d.id, err: String(x && x.message || x) }); } return; }
+  const { id, op, model, sel, scale, mat, an } = e.data, E = self.MASSAEngine, step = (s) => postMessage({ id, step: s });
   try {
     if (op === 'analyze') { step(0); const r = { an: E.analyze(model, sel), float: null }; step(2); try { r.float = E.floating(model, sel); } catch (x) { /* optional */ } postMessage({ id, ok: r }); }
     else if (op === 'support') postMessage({ id, ok: E.overhangs(model, sel, scale) });

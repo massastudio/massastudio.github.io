@@ -22,8 +22,8 @@
     const t = Math.min(1, d / (0.2 * H)), e = 1 - (1 - t) * (1 - t), top = 0.72 + 0.28 * hash(c * 13 + id, row, 30);
     return Math.max(0, Math.min(1, e * (top + (vnoise(u / H * 2.6, v / H * 2.6, 9) - 0.5) * 0.3))); }
 
-  /* a rough surface with a direction: long low ridges along u, about P mm from ridge to ridge. concrete is calmer, with small pores */
-  function roughField(u, v, P, kind, len) { const c = kind === 'concrete', q = len || 4, h = vnoise(u / (q * P), v / P, 41) * 0.6 + vnoise(u / (q * 0.45 * P) + 9, v / (0.75 * P) + 5, 42) * 0.4, t = sm(Math.max(0, Math.min(1, (h - 0.25) / 0.5))); if (!c) return t;
+  /* a rough surface with a direction: short trowel strokes along u. size = mm from ridge to ridge. concrete is calmer, with small pores */
+  function roughField(u, v, size, kind) { const c = kind === 'concrete', P = size / 2, q = c ? 4 : 5, h = vnoise(u / (q * P), v / P, 41) * 0.6 + vnoise(u / (q * 0.45 * P) + 9, v / (0.75 * P) + 5, 42) * 0.4, t = sm(Math.max(0, Math.min(1, (h - 0.25) / 0.5))); if (!c) return t;
     const S = 5 * P, a = Math.floor(u / S), b = Math.floor(v / S), r = P * (0.35 + 0.35 * hash(a, b, 45)), x = u - (a + 0.2 + 0.6 * hash(a, b, 43)) * S, y = v - (b + 0.2 + 0.6 * hash(a, b, 44)) * S; return hash(a, b, 46) < 0.45 && x * x + y * y < r * r ? 0 : 0.35 + 0.65 * t; }
 
   /* surfaces a person would point at: triangles that continue each other with a turn of up to 12 degrees (a flat roof slope, a whole curved wall). returns a number for every triangle */
@@ -34,7 +34,7 @@
 
   const wallArea = (tris, k) => { let A = 0; for (let i = 0; i < tris.length; i += 9) { const ux = tris[i + 3] - tris[i], uy = tris[i + 4] - tris[i + 1], uz = tris[i + 5] - tris[i + 2], vx = tris[i + 6] - tris[i], vy = tris[i + 7] - tris[i + 1], vz = tris[i + 8] - tris[i + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, L = Math.hypot(nx, ny, nz); if (L && Math.abs(nz) / L < 0.3) A += L / 2; } return A * k * k; };
   /* edge length to use so that all stone walls together stay under about maxTris triangles */
-  const edgeFor = (area, maxTris) => Math.max(0.3, Math.sqrt(area * 10 / (maxTris || 600000)));
+  const edgeFor = (area, maxTris, least) => Math.max(least || 0.3, Math.sqrt(area * 10 / (maxTris || 600000)));
 
   const stone = (tris, k, o) => carve(tris, k, { edge: o.edge, base: { kind: 'stone', size: o.size, depth: o.depth, rot: o.rot || 0, walls: true } });
   /* o.base: {kind, size, depth, rot, walls} for the whole body (walls: only the walls) or null. o.of[triangle] = index in o.specs, or -1. kind: stone, rough, concrete, smooth.
@@ -69,7 +69,7 @@
     const ext = {}; fac.forEach((f) => { if (!f.wall || f.u0 === null) return; const e = ext[f.g] || (ext[f.g] = [1e30, -1e30, 1e30, -1e30]); for (const t of f.tr) for (let j = 0; j < 3; j++) { const v = T[t * 3 + j], u = f.u0 + X[v] * f.tx + Y[v] * f.ty; e[0] = Math.min(e[0], u); e[1] = Math.max(e[1], u); e[2] = Math.min(e[2], Z[v]); e[3] = Math.max(e[3], Z[v]); } });
     let any = false; fac.forEach((f) => { if (!f.sp) return; let e; if (f.wall && f.u0 !== null) { const q = ext[f.g]; e = [q[0], q[1], (q[2] + oz * k) * f.vs, (q[3] + oz * k) * f.vs]; } else { e = [1e30, -1e30, 1e30, -1e30]; if (f.g2 && f.g2.e) e = f.g2.e; else { if (f.g2) f.g2.e = e; for (const i of f.g2 || [-1]) for (const t of i < 0 ? f.tr : fac[i].tr) for (let j = 0; j < 3; j++) { const q = uvOf(f, T[t * 3 + j]); e[0] = Math.min(e[0], q[0]); e[1] = Math.max(e[1], q[0]); e[2] = Math.min(e[2], q[1]); e[3] = Math.max(e[3], q[1]); } } }
       const H = f.sp.size || 2; if (f.sp.kind === 'stone' && !(e[1] - e[0] >= 1.1 * H && e[3] - e[2] >= 0.9 * H)) return; const r = (f.sp.rot || 0) * Math.PI / 180; f.on = true; any = true; f.c = [(e[0] + e[1]) / 2, (e[2] + e[3]) / 2]; f.cs = Math.cos(r); f.sn = Math.sin(r); }); if (!any) return tris;
-    const high = (f, v) => { let [u, w] = uvOf(f, v); if (f.sn) { const a = u - f.c[0], b = w - f.c[1]; u = f.c[0] + a * f.cs + b * f.sn; w = f.c[1] - a * f.sn + b * f.cs; } const q = f.sp; return SG * Math.max(q.depth || 0.4, f.wall || q.kind === 'stone' || q === o.base ? 0 : 0.4) * (q.kind === 'stone' ? stoneField(u + 500, w + 500, q.size || 2) : roughField(u + 500, w + 500, q.size || 1, q.kind, q.len)); };
+    const high = (f, v) => { let [u, w] = uvOf(f, v); if (f.sn) { const a = u - f.c[0], b = w - f.c[1]; u = f.c[0] + a * f.cs + b * f.sn; w = f.c[1] - a * f.sn + b * f.cs; } const q = f.sp; return SG * (q.depth || 0.4) * (q.kind === 'stone' ? stoneField(u + 500, w + 500, q.size || 2) : roughField(u + 500, w + 500, q.size || 1, q.kind) * near[v]); };
     /* edges that are open (or shared by 3+) stay where they were */
     const pin = new Set(); let P = new Set(); E.forEach((q, e) => { if (q.length !== 2) { P.add(e); pin.add(Math.floor(e / BIG)); pin.add(e % BIG); } }); E.clear();
     let FT = Array.from(F), T2, F2; const L2 = L * L, LB2 = LB * LB, len2 = (a, b) => { const x = X[a] - X[b], y = Y[a] - Y[b], z = Z[a] - Z[b]; return x * x + y * y + z * z; };
@@ -83,14 +83,22 @@
     /* move the vertices */
     const nv = X.length, first = new Int32Array(nv).fill(-1), more = new Map();
     for (let i = 0; i < FT.length; i++) { const f = FT[i]; for (let j = 0; j < 3; j++) { const v = T[i * 3 + j]; if (first[v] < 0) first[v] = f; else if (first[v] !== f) { const q = more.get(v); if (!q) more.set(v, [first[v], f]); else if (!q.includes(f)) q.push(f); } } }
+    /* sharp edges of the building (and borders with a smooth surface) stay exactly where they were drawn: a rough texture fades out over the last 0.45 mm before them */
+    const FADE = 0.45, near = new Float32Array(nv).fill(1), dst = new Float32Array(nv).fill(1e9); let soft = fac.some((f) => f.on && f.sp.kind !== 'stone');
+    if (soft) { more.forEach((q, v) => { let b = false; for (let a = 0; a < q.length && !b; a++) { if (!fac[q[a]].on) b = true; for (let c = a + 1; c < q.length && !b; c++) { const x = fac[q[a]], y = fac[q[c]]; if (x.nx * y.nx + x.ny * y.ny + x.nz * y.nz < 0.87) b = true; } } if (b) dst[v] = 0; }); pin.forEach((v) => { dst[v] = 0; });
+      for (let r = 0, go = true; go && r < 12; r++) { go = false; for (let i = 0; i < T.length; i += 3) { if (!fac[FT[i / 3]].on) continue; for (let j = 0; j < 3; j++) { const a = T[i + j], b = T[i + (j + 1) % 3]; if (dst[a] >= FADE && dst[b] >= FADE) continue; const d = Math.sqrt(len2(a, b)); if (dst[a] + d < dst[b]) { dst[b] = dst[a] + d; go = true; } if (dst[b] + d < dst[a]) { dst[a] = dst[b] + d; go = true; } } } }
+      for (let v = 0; v < nv; v++) if (dst[v] < FADE) near[v] = sm(dst[v] / FADE); }
     const out = new Float32Array(T.length * 3), HV = new Float32Array(nv).fill(1), DX = new Float32Array(nv), DY = new Float32Array(nv), DZ = new Float32Array(nv);
     for (let v = 0; v < nv; v++) { if (first[v] < 0) continue; if (pin.has(v)) { if (fac[first[v]].on) HV[v] = 0.5; continue; } const fs = more.get(v) || [first[v]]; if (!fs.some((f) => fac[f].on)) continue;
       const cs = fs.map((i) => { const f = fac[i]; return [f.nx, f.ny, f.nz, f.on ? high(f, v) : 0]; }); let x = 0, y = 0, z = 0;
       for (let it = 0; it < (cs.length > 1 ? 24 : 1); it++) for (const c of cs) { const r = c[3] - (x * c[0] + y * c[1] + z * c[2]); x += r * c[0]; y += r * c[1]; z += r * c[2]; }
-      const m = Math.hypot(x, y, z), mm = 1.6 * Math.max(...fs.map((i) => fac[i].on ? Math.max(fac[i].sp.depth || 0.4, 0.4) : 0)); if (m > mm) { x *= mm / m; y *= mm / m; z *= mm / m; } DX[v] = x; DY[v] = y; DZ[v] = z; HV[v] = Math.min(1, Math.hypot(x, y, z) / (mm / 1.6 || 1)); }
+      const m = Math.hypot(x, y, z), mm = 1.6 * Math.max(...fs.map((i) => fac[i].on ? fac[i].sp.depth || 0.4 : 0)); if (m > mm) { x *= mm / m; y *= mm / m; z *= mm / m; } DX[v] = x; DY[v] = y; DZ[v] = z; HV[v] = Math.min(1, Math.hypot(x, y, z) / (mm / 1.6 || 1)); }
     for (let i = 0; i < T.length; i++) { const v = T[i]; out[i * 3] = (X[v] + DX[v]) / k + ox; out[i * 3 + 1] = (Y[v] + DY[v]) / k + oy; out[i * 3 + 2] = (Z[v] + DZ[v]) / k + oz; }
     out.h = new Float32Array(T.length); for (let i = 0; i < T.length; i++) out.h[i] = HV[T[i]];
+    /* for the screen: where every corner sits in the pattern (u, v, size, depth) and the direction of the surface before carving, so light can be computed from the same height at every pixel. size < 0 = concrete, 0 = nothing to add */
+    if (o.shade && soft) { const g = out.g = new Float32Array(T.length * 4), N = out.n = new Float32Array(T.length * 3); for (let i = 0; i < T.length; i++) { const f = fac[FT[(i / 3) | 0]], v = T[i], q = f.sp; N[i * 3] = f.nx * SG; N[i * 3 + 1] = f.ny * SG; N[i * 3 + 2] = f.nz * SG; if (!f.on || q.kind === 'stone') continue;
+      let [u, w] = uvOf(f, v); if (f.sn) { const a = u - f.c[0], b = w - f.c[1]; u = f.c[0] + a * f.cs + b * f.sn; w = f.c[1] - a * f.sn + b * f.cs; } g[i * 4] = u + 500; g[i * 4 + 1] = w + 500; g[i * 4 + 2] = (q.size || 1) * (q.kind === 'concrete' ? -1 : 1); g[i * 4 + 3] = (q.depth || 0.3) * near[v]; } }
     return out; }
 
   const R = { stone, carve, groups, roughField, stoneField, wallArea, edgeFor }; if (typeof module !== 'undefined' && module.exports) module.exports = R; else root.MASSARelief = R;
-})(typeof window !== 'undefined' ? window : this);
+})(typeof window !== 'undefined' ? window : typeof self !== 'undefined' ? self : this);

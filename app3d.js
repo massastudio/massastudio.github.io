@@ -161,7 +161,7 @@
     const pores = kind === 'concrete' ? Array.from({ length: 60 }, () => [rnd() * n, rnd() * n, 0.6 + rnd() * 1.1]) : [];
     const keys = Object.keys(FZF); if (keys.length > 10) delete FZF[keys[0]]; return (FZF[key] = { H, pores, n }); }
   /* close-up sample of the wall, drawn flat with light from the top left: what the texture looks like up close */
-  function fzSwatch(kind, cv, hex, st) { if (kind === 'stone' && cv && window.MASSARelief) { const g = cv.getContext('2d'), W = cv.width, Hh = cv.height, im = g.createImageData(W, Hh), d = im.data, c = parseInt((hex || '#f5f5f2').slice(1), 16), px = 24 / W, f = (x, y) => MASSARelief.stoneField(500 + x * px, 500 - y * px, st.pd) * st.th; for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const dx = (f(x + 1, y) - f(x - 1, y)) / (2 * px), dy = (f(x, y + 1) - f(x, y - 1)) / (2 * px), L = Math.hypot(dx, dy, 1), sh = Math.max(0.42, Math.min(1.08, 0.55 + 0.6 * (dx * 0.5 + dy * 0.6 + 0.62) / L)), i = (y * W + x) * 4; d[i] = (c >> 16 & 255) * sh; d[i + 1] = (c >> 8 & 255) * sh; d[i + 2] = (c & 255) * sh; d[i + 3] = 255; } g.putImageData(im, 0, 0); return; }
+  function fzSwatch(kind, cv, hex, st) { if (st && cv && window.MASSARelief) { const g = cv.getContext('2d'), W = cv.width, Hh = cv.height, im = g.createImageData(W, Hh), d = im.data, c = parseInt((hex || '#f5f5f2').slice(1), 16), px = (kind === 'stone' ? 24 : 12) / W, f = (x, y) => (kind === 'stone' ? MASSARelief.stoneField(500 + x * px, 500 - y * px, st.pd) : MASSARelief.roughField(500 + x * px, 500 - y * px, st.pd, kind)) * st.th; for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const dx = (f(x + 1, y) - f(x - 1, y)) / (2 * px), dy = (f(x, y + 1) - f(x, y - 1)) / (2 * px), L = Math.hypot(dx, dy, 1), sh = Math.max(0.42, Math.min(1.08, 0.55 + 0.6 * (dx * 0.5 + dy * 0.6 + 0.62) / L)), i = (y * W + x) * 4; d[i] = (c >> 16 & 255) * sh; d[i + 1] = (c >> 8 & 255) * sh; d[i + 2] = (c & 255) * sh; d[i + 3] = 255; } g.putImageData(im, 0, 0); return; }
     if (!FZ[kind] || !cv) return; const F = fzField(kind), H = F.H, n = F.n, g = cv.getContext('2d'), W = cv.width, Hh = cv.height, im = g.createImageData(W, Hh), d = im.data;
     const c = parseInt((hex || '#f5f5f2').slice(1), 16), cr = c >> 16 & 255, cg = c >> 8 & 255, cb = c & 255, sx = 307 / W, sy = 115 / Hh, K = 3.2;
     const at = (x, y) => H[((y % n) + n) % n * n + (((x % n) + n) % n)];
@@ -195,6 +195,24 @@
     for (let f = 0; f < n; f += 3) { const i = f * 3, ux = tris[i + 3] - tris[i], uy = tris[i + 4] - tris[i + 1], uz = tris[i + 5] - tris[i + 2], vx = tris[i + 6] - tris[i], vy = tris[i + 7] - tris[i + 1], vz = tris[i + 8] - tris[i + 2];
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, L = Math.hypot(nx, ny, nz) || 1, k = Math.abs(nz) / L < 0.7 ? 1 : 0; w[f] = w[f + 1] = w[f + 2] = k; }
     return w; }
+  /* the height of rough and concrete, the same numbers as relief.js, for the graphics card */
+  const FIELD = `
+in vec4 vPat; in vec3 vBN;
+uint hs0(ivec3 p){uint h=uint(p.x)*374761393u^uint(p.y)*668265263u^uint(p.z)*1274126177u;h=(h^(h>>13))*1274126177u;return h^(h>>16);}
+float hs(ivec3 p){return float(hs0(p)>>8)/16777216.0;}
+float sm3(float t){return t*t*(3.0-2.0*t);}
+float vn(vec2 p,int s){ivec2 i=ivec2(floor(p));float a=sm3(p.x-floor(p.x)),b=sm3(p.y-floor(p.y));return mix(mix(hs(ivec3(i,s)),hs(ivec3(i+ivec2(1,0),s)),a),mix(hs(ivec3(i+ivec2(0,1),s)),hs(ivec3(i+ivec2(1,1),s)),a),b);}
+float field(vec2 p,float size,bool c){float P=size*0.5,q=c?4.0:5.0,h=vn(vec2(p.x/(q*P),p.y/P),41)*0.6+vn(vec2(p.x/(q*0.45*P)+9.0,p.y/(0.75*P)+5.0),42)*0.4,t=sm3(clamp((h-0.25)/0.5,0.0,1.0));if(!c)return t;
+ float S=5.0*P;ivec2 a=ivec2(floor(p/S));float r=P*(0.35+0.35*hs(ivec3(a,45)));vec2 d=p-(vec2(a)+0.2+0.6*vec2(hs(ivec3(a,43)),hs(ivec3(a,44))))*S;return hs(ivec3(a,46))<0.45&&dot(d,d)<r*r?0.0:0.35+0.65*t;}
+`, FIELDN = `
+#include <normal_fragment_maps>
+if (abs(vPat.z) > 0.01 && vPat.w > 0.0) { vec3 N = normalize(vBN), X = dFdx(-vViewPosition), Y = dFdy(-vViewPosition); if (dot(N, vViewPosition) < 0.0) N = -N; X -= N * dot(N, X); Y -= N * dot(N, Y);
+  vec2 ux = dFdx(vPat.xy), uy = dFdy(vPat.xy); float s = (length(X) + length(Y)) / max(1e-9, length(ux) + length(uy)), S = abs(vPat.z), fw = max(length(ux), length(uy)) / S, k = vPat.w * s * mix(1.0, 0.45, smoothstep(0.25, 0.9, fw)); bool c = vPat.z < 0.0;
+  float h0 = field(vPat.xy, S, c), hx = (field(vPat.xy + ux, S, c) - h0) * k, hy = (field(vPat.xy + uy, S, c) - h0) * k; vec3 R1 = cross(Y, N), R2 = cross(N, X); float det = dot(X, R1); normal = normalize(abs(det) * N - sign(det) * (hx * R1 + hy * R2)); }
+`;
+  function patMat(THREE) { const m = new THREE.MeshPhongMaterial({ side: THREE.DoubleSide, flatShading: true, shininess: 4, specular: 0x101010, vertexColors: true });
+    m.onBeforeCompile = (sh) => { sh.vertexShader = 'attribute vec4 pat;\nattribute vec3 bn;\nvarying vec4 vPat;\nvarying vec3 vBN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPat = pat; vBN = normalMatrix * bn;');
+      sh.fragmentShader = FIELD.replace(/\bin (vec[34])/g, 'varying $1') + sh.fragmentShader.replace('#include <normal_fragment_maps>', FIELDN); }; m.customProgramCacheKey = () => 'massa-pat'; return m; }
   function wallMat(THREE) { const WK = { value: 0 }, m = new THREE.MeshPhongMaterial({ side: THREE.DoubleSide, flatShading: true, shininess: 4, specular: 0x101010 }); m.userData.WK = WK;
     m.onBeforeCompile = (sh) => { sh.uniforms.wallK = WK;
       sh.vertexShader = 'attribute float wall;\nvarying float vWall;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall = wall;');
@@ -321,11 +339,11 @@
   }
   /* colours, selection and hover for the bodies view */
   function applyLook() { if (!B) return; /* nothing moves on hover: a raised body would hide its neighbours and show a false height */
-    B.meshes.forEach((m) => { const L = B.look[m.id] || {}, mat = m.mesh.material, on = B.sel.has(m.id), hv = B.hover === m.id;
-      if (B.plan) { mat.color.set('#ffffff'); return; } mat.color.set(L.hex || '#f5f5f2'); const rt = (L.relief || L.tex === 'stone') && RELIEF ? RELIEF(m.id) : null; if (rt && m.rk !== rt) { m.rg && m.rg.dispose(); m.rg = new window.THREE.BufferGeometry(); m.rg.setAttribute('position', new window.THREE.BufferAttribute(rt, 3)); m.rg.setAttribute('uv', new window.THREE.BufferAttribute(new Float32Array(rt.length / 3 * 2), 2)); m.rg.setAttribute('wall', new window.THREE.BufferAttribute(new Float32Array(rt.length / 3), 1)); const cl = new Float32Array(rt.length).fill(1); if (rt.h) for (let i = 0; i < rt.h.length; i++) cl[i * 3] = cl[i * 3 + 1] = cl[i * 3 + 2] = 0.86 + 0.14 * rt.h[i]; m.rg.setAttribute('color', new window.THREE.BufferAttribute(cl, 3)); m.rk = rt; }
+    B.meshes.forEach((m) => { const L = B.look[m.id] || {}, mat0 = m.mat0 || (m.mat0 = m.mesh.material), on = B.sel.has(m.id), hv = B.hover === m.id;
+      if (B.plan) { m.mesh.material = mat0; mat0.color.set('#ffffff'); return; } const rt = (L.relief || L.tex === 'stone') && RELIEF ? RELIEF(m.id) : null, pm = !!(rt && rt.g), mat = pm ? m.mat1 || (m.mat1 = patMat(window.THREE)) : mat0; m.mesh.material = mat; mat.color.set(L.hex || '#f5f5f2'); if (rt && m.rk !== rt) { m.rg && m.rg.dispose(); m.rg = new window.THREE.BufferGeometry(); m.rg.setAttribute('position', new window.THREE.BufferAttribute(rt, 3)); m.rg.setAttribute('uv', new window.THREE.BufferAttribute(new Float32Array(rt.length / 3 * 2), 2)); m.rg.setAttribute('wall', new window.THREE.BufferAttribute(new Float32Array(rt.length / 3), 1)); const cl = new Float32Array(rt.length).fill(1); if (rt.h) for (let i = 0; i < rt.h.length; i++) cl[i * 3] = cl[i * 3 + 1] = cl[i * 3 + 2] = 0.86 + 0.14 * rt.h[i]; m.rg.setAttribute('color', new window.THREE.BufferAttribute(cl, 3)); if (rt.g) { m.rg.setAttribute('pat', new window.THREE.BufferAttribute(rt.g, 4)); m.rg.setAttribute('bn', new window.THREE.BufferAttribute(rt.n, 3)); } m.rk = rt; }
       if (mat.vertexColors !== !!rt) { mat.vertexColors = !!rt; mat.needsUpdate = true; }
       if (!rt && m.rg) { m.rg.dispose(); m.rg = null; m.rk = null; } m.mesh.geometry = rt ? m.rg : m.g;
-      const tx = !rt && L.tex && L.tex !== 'smooth' && L.tex !== 'stone' ? texCanvas(L.tex) : null, mp = tx ? tx.map : null, bp = tx ? tx.bump : null; if (mat.map !== mp || mat.bumpMap !== bp) { mat.map = mp; mat.bumpMap = bp; mat.bumpScale = tx ? tx.bs * 2.5 : 1; mat.needsUpdate = true; } if (mat.userData.WK) mat.userData.WK.value = tx && tx.walls ? 1 : 0;
+      const tx = !rt && !L.relief && L.tex && L.tex !== 'smooth' && L.tex !== 'stone' ? texCanvas(L.tex) : null, mp = tx ? tx.map : null, bp = tx ? tx.bump : null; if (mat.map !== mp || mat.bumpMap !== bp) { mat.map = mp; mat.bumpMap = bp; mat.bumpScale = tx ? tx.bs * 2.5 : 1; mat.needsUpdate = true; } if (mat.userData.WK) mat.userData.WK.value = tx && tx.walls ? 1 : 0;
       if (B.outline) { const allSel = B.sel.size >= B.meshes.length, blue = hv || (on && !allSel); mat.emissive.set(0x000000); if (hv) mat.color.multiplyScalar(0.92); if (m.edges) { m.edges.material.color.set(blue ? B.accent : 0x1b2530); m.edges.material.opacity = hv ? 0.9 : blue ? 0.7 : allSel ? 0.3 : B.sel.size ? 0.14 : 0.3; } }
       else { mat.emissive.set(hv ? 0x1d4f91 : on ? (B.strong ? 0x7a3000 : 0x2e1200) : 0x000000);
       if (m.edges) { m.edges.material.color.set(hv ? 0x1E62C0 : on ? 0xD35400 : 0x1b2530); m.edges.material.opacity = hv || on ? 1 : 0.35; } }
