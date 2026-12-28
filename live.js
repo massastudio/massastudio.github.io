@@ -8,7 +8,7 @@ const render=()=>H.get('render')();
 /* חשבון הסטודנטית נשמר בנפרד מהכניסה לדף הניהול, כדי שמנהלת שמחוברת באותו דפדפן לא תיכנס אוטומטית גם לאתר */
 const sb=supabase.createClient(MASSA_CFG.url,MASSA_CFG.key,{auth:{storageKey:'massa-student-auth'}});
 window.MASSA_LIVE=true;
-{const st=document.createElement('style');st.textContent='.jumps,.side,.disclaim,.wrap>h1,.wrap>.lead{display:none!important}.purp{display:flex;gap:8px}.pp{flex:1;font:inherit;font-size:15px;min-height:44px;border-radius:10px;border:1.5px solid #d5dbe0;background:#fff;color:#1B2530;cursor:pointer}.pp.on{border-color:#1B2530;background:#1B2530;color:#fff;font-weight:700}';document.head.appendChild(st)}
+{const st=document.createElement('style');st.textContent='.jumps,.side,.disclaim,.wrap>h1,.wrap>.lead{display:none!important}.purp{display:flex;gap:8px}.pp{flex:1;font:inherit;font-size:15px;min-height:44px;border-radius:10px;border:1.5px solid #DDD5CE;background:#fff;color:#1F1C1A;cursor:pointer}.pp.on{border-color:#1F1C1A;background:#1F1C1A;color:#fff;font-weight:700}';document.head.appendChild(st)}
 
 /* ---------- מצב ---------- */
 const L={ready:false,user:null,prof:null,login:{step:'email',mode:'signup',purpose:'',note:'',email:'',name:'',phone:'',err:'',busy:false,sentAt:0},pf:{err:'',busy:false},rows:[],chan:null,busy:''};
@@ -20,7 +20,7 @@ const needProfile=()=>!L.prof||!(L.prof.full_name||'').trim()||!(L.prof.phone||'
 const firstName=()=>((L.prof&&L.prof.full_name)||'').trim().split(/\s+/)[0]||'';
 
 /* ---------- סטטוסים ---------- */
-const ST={quote:'בבדיקה ותמחור',unpaid:'הצעה סופית · ממתינה לאישור ותשלום',urgent:'בקשה דחופה · ממתינה לאישור נציג',paywait:'ממתינה לאישור התשלום',fix:'צריך לתקן את הקובץ',queued:'בתור להדפסה',prep:'בהכנה להדפסה',printing:'בהדפסה',finishing:'ניקוי והכנה לאיסוף',ready:'מוכן לאיסוף',shipped:'נשלח אלייך',delivered:'התקבל',failed:'הייתה תקלה בהדפסה',cancelled:'בוטלה'};
+const ST={quote:'בבדיקה ותמחור',unpaid:'הצעה סופית · ממתינה לאישור ותשלום',urgent:'בקשה דחופה · ממתינה לאישור נציג',paywait:'ממתינה לאישור התשלום',fix:'צריך לתקן את הקובץ',queued:'בתור להדפסה',prep:'בהכנה להדפסה',printing:'בהדפסה',finishing:'ניקוי והכנה לאיסוף',ready:'מוכן לאיסוף',shipped:'המשלוח בדרך',delivered:'התקבל',failed:'הייתה תקלה בהדפסה',cancelled:'בוטלה'};
 const ACTIVE=['queued','prep','printing','finishing','ready','shipped','failed'];
 const stLine=o=>{const r=o.db;if(r.status==='printing')return `בהדפסה ${Math.min(99,r.print_progress||0)}%`;return ST[r.status]||r.status};
 function mapRow(r){
@@ -85,9 +85,9 @@ SC.profile=()=>{const p=L.prof||{},first=needProfile(),f=L.pf;
 /* עיגולי סטטוס (כמו באב-טיפוס), לפי המצב האמיתי של ההזמנה */
 function liveBubbles(){const act=S.orders.filter(o=>o.state!=='past');if(!act.length)return '';
  const one=o=>{const r=o.db,stt=r.status,pend=o.state!=='active',st=pend?'wait':stt==='failed'?'err':['ready','shipped'].includes(stt)?'ok':'run',
-  p=st==='run'?(stt==='printing'?Math.max(8,Math.min(95,r.print_progress||0)):stt==='finishing'?95:stt==='prep'?30:20):st==='wait'?15:100,c=st==='err'?'#D92626':st==='ok'?'#1E9E57':st==='wait'?'#9aa7b4':'#2F6FED';
-  return `<button class="bub" style="--c:${c};--p:${p}" ${pend?'data-tab="orders"':`data-trackid="${o.id}"`} aria-label="${esc(o.name)}: ${esc(stLine(o))}"><span>${svg('cube',26)}</span>${st==='ok'?'<b style="background:#1E9E57">✓</b>':st==='err'?'<b style="background:#D92626">!</b>':st==='wait'?'<b style="background:#5b6673">…</b>':''}</button>`};
- const shown=act.slice(0,act.length>3?2:3);return `<div class="bub-wrap ${S.bubSide||'right'}" id="bubw">${shown.map(one).join('')}${act.length>3?`<button class="bub more" style="--c:#1B2530;--p:100" data-tab="orders">+${act.length-2}</button>`:''}</div>`}
+  p=st==='run'?(stt==='printing'?Math.max(8,Math.min(95,r.print_progress||0)):stt==='finishing'?95:stt==='prep'?30:20):st==='wait'?15:100,c=st==='err'?'#D92626':st==='ok'?'#1E9E57':st==='wait'?'#A39B93':'#2F6FED';
+  return `<button class="bub" style="--c:${c};--p:${p}" ${pend?'data-tab="orders"':`data-trackid="${o.id}"`} aria-label="${esc(o.name)}: ${esc(stLine(o))}"><span>${svg('cube',26)}</span>${st==='ok'?'<b style="background:#1E9E57">✓</b>':st==='err'?'<b style="background:#D92626">!</b>':st==='wait'?'<b style="background:#6E6761">…</b>':''}</button>`};
+ const shown=act.slice(0,act.length>3?2:3);return `<div class="bub-wrap ${S.bubSide||'right'}" id="bubw">${shown.map(one).join('')}${act.length>3?`<button class="bub more" style="--c:#1F1C1A;--p:100" data-tab="orders">+${act.length-2}</button>`:''}</div>`}
 /* במחשב: רשימת הזמנות פעילות במקום עיגולי הסטטוס הצפים */
 function liveActiveList(){const act=S.orders.filter(o=>o.state!=='past');if(!act.length)return '';
  const one=o=>{const r=o.db,stt=r.status,pend=o.state!=='active',st=pend?'wait':stt==='failed'?'err':['ready','shipped'].includes(stt)?'ok':'run',
@@ -96,7 +96,7 @@ function liveActiveList(){const act=S.orders.filter(o=>o.state!=='past');if(!act
  return `<div class="alist"><div class="alist-h">הזמנות פעילות</div>${act.map(one).join('')}</div>`}
 SC.home=()=>{const act=S.orders.filter(o=>o.state!=='past');
  return {body:`<div class="hm" style="${act.length?'padding-bottom:84px':''}"><h2 class="hm-t" style="margin:0!important">שלום${firstName()?', '+esc(firstName()):''}</h2>
- <div class="hm-d" style="margin:22px 0 4px"><div class="lbl" style="text-align:center">תאריך הגשה</div><button class="field big dlb" data-dlopen="1">${svg('cal',18)}<span class="${S.deadline?'':'ph0'}">${S.deadline?fmtD(S.deadline):'בחר/י תאריך הגשה'}</span></button>${S.deadline?`<div class="hm-left" style="justify-content:center"><i></i>${leftTxt(daysLeft())}</div>`:''}</div>
+ <div class="hm-d" style="margin:22px 0 4px"><div class="lbl" style="text-align:center">תאריך הגשה</div><button class="field big dlb" data-dlopen="1">${svg('cal',18)}<span class="${S.deadline?'':'ph0'}">${S.deadline?fmtD(S.deadline):'בחירת תאריך הגשה'}</span></button>${S.deadline?`<div class="hm-left" style="justify-content:center"><i></i>${leftTxt(daysLeft())}</div>`:''}</div>
  ${act.length?'':`<div class="empty" style="padding:22px 6px"><p style="margin:0"><b>עוד אין הזמנות פעילות</b></p></div>`}
  ${document.body.classList.contains('desk')?liveActiveList():''}<div class="list" style="margin-top:12px"><button data-go="path"><span>המועדון שלי<small>${S.points} נקודות למימוש</small></span><span>←</span></button></div></div>${document.body.classList.contains('desk')?'':liveBubbles()}`,side:['האזור האישי','','']}};
 SC.quote=()=>{const o=S.orders.find(x=>x.id===S.quoteId);if(!o)return {title:'הצעה סופית',body:'<p class="sub">לא נמצאה הזמנה.</p>'};const r=o.db,l=(r.lines||[]),d=r.est_price!=null?r.price-r.est_price:null;
@@ -115,7 +115,7 @@ const _orders=SC.orders;
 SC.orders=()=>{const O=S.orders,B=(t,attr,sec)=>`<button class="btn ${sec?'sec':''} sm" ${attr}>${t}</button>`;
  const card=(o,status,acts,hi)=>`<div class="ocard ${hi?'hi':''}"><div class="oth" aria-hidden="true">${esc((o.ext||'3D').toUpperCase())}</div><div class="oin"><b>${esc(o.name)}</b><small>#${o.id} · ${o.price} ₪</small><div class="ost">${status}</div>${acts?`<div class="oact">${acts}</div>`:''}</div></div>`;
  let h='';
- const ready=O.filter(isReady);if(ready.length)h+=`<div class="sec-t">מוכן</div>`+ready.map(o=>card(o,o.status==='shipped'?'נשלח אלייך':`בניין סגו, חוות המחשבים, קומה 2${o.arr?' · נשמר עד '+fmt(add(o.arr,14)):''}`,B(o.status==='shipped'?'מעקב':'פרטי איסוף',`data-trackid="${o.id}"`),true)).join('');
+ const ready=O.filter(isReady);if(ready.length)h+=`<div class="sec-t">מוכן</div>`+ready.map(o=>card(o,o.status==='shipped'?'המשלוח בדרך':`בניין סגו, חוות המחשבים, קומה 2${o.arr?' · נשמר עד '+fmt(add(o.arr,14)):''}`,B(o.status==='shipped'?'מעקב':'פרטי איסוף',`data-trackid="${o.id}"`),true)).join('');
  const pend=O.filter(o=>['quote','unpaid','paywait','urgent','fix'].includes(o.state));
  if(pend.length)h+=`<div class="sec-t">ממתינות לפעולה</div>`+pend.map(o=>o.state==='quote'?card(o,`בבדיקה ותמחור · הערכה כ-${o.db.est_price||o.price} ₪. נכין את הקובץ להדפסה ונשלח לך מחיר סופי ומועד לאישור`,B('ביטול הזמנה',`data-cancelord="${o.id}"`,1)):o.state==='unpaid'&&o.db.quoted_at?card(o,`<b>הצעה סופית: ${o.price} ₪</b> · מוכן ${fmt(o.db.ready_date)}`,B('לפרטים ואישור',`data-quote="${o.id}"`)+B('ביטול הזמנה',`data-cancelord="${o.id}"`,1),true):o.state==='fix'?card(o,`צריך לתקן את הקובץ · ${esc(o.fixes[0])}`,B('ביטול הזמנה',`data-cancelord="${o.id}"`,1)):card(o,o.state==='urgent'?'בקשה דחופה · ממתינה לאישור נציג. משלמים רק אחרי אישור.':o.state==='paywait'?'ממתינה לאישור התשלום · אפשר לבטל בלי עלות':'ממתינה לתשלום · אפשר לבטל בלי עלות',(o.state==='unpaid'?B('לתשלום בביט',`data-paybit="${o.id}"`):'')+B('ביטול הזמנה',`data-cancelord="${o.id}"`,1))).join('');
  const act=O.filter(o=>o.state==='active'&&!isReady(o));
@@ -222,7 +222,7 @@ H.set('payA',async function(){const a=S.a,l=aLines(),tot=sum(l),urg=a.day&&rInfo
   const up=await sb.storage.from('models').upload(path,z,{contentType:'application/gzip',upsert:false});
   if(up.error)throw up.error;
   let printPath=null;
-  try{L.busy='מכינים קובץ מוכן להדפסה…';render();const ob=await buildPrint3mf();
+  try{L.busy='מכינים קובץ מוכן להדפסה…';render();let ob=await buildPrint3mf();for(let i=0;i<2&&ob&&ob.byteLength>50*1024*1024;i++){/* too big to send: the same texture on a lighter mesh */H.TX2.max=(H.TX2.max||1500000)/2;ob=await buildPrint3mf()}H.TX2.max=0;
    if(ob&&ob.byteLength<=50*1024*1024){const pp=`${L.user.id}/${Date.now()}.print.3mf`,r2=await sb.storage.from('models').upload(pp,ob,{contentType:'application/octet-stream',upsert:false});if(!r2.error)printPath=pp}}catch(err){console.error(err)}
   L.busy='שומרים את ההזמנה…';render();
   if(H.supReady)await H.supReady();const sp=specOf(),T=aTotals();
