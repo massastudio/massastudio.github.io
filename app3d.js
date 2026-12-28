@@ -22,8 +22,8 @@
     const THREE = window.THREE, renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 1, 0.01, 1e7);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0xd2cbc4, 0.62));
-    const dl = new THREE.DirectionalLight(0xfffaf4, 0.56); dl.position.set(1, 2, 1.5); scene.add(dl);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xd2cbc4, 0.56));
+    const dl = new THREE.DirectionalLight(0xfffaf4, 0.46); dl.position.set(1, 2, 1.5); scene.add(dl);
     const group = new THREE.Group(); group.rotation.x = -Math.PI / 2; scene.add(group);
     V = { THREE, renderer, scene, cam, dl, group, key: '', rx: -0.55, ry: 0.75, dist: 1, r: 1, ocam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 1e7), tx: 0, tz: 0, oz: 1, nptr: 0, multi: false };
     const c = renderer.domElement; c.style.touchAction = 'none'; c.style.display = 'block'; c.style.width = '100%'; c.style.height = '100%';
@@ -161,7 +161,7 @@
     const pores = kind === 'concrete' ? Array.from({ length: 60 }, () => [rnd() * n, rnd() * n, 0.6 + rnd() * 1.1]) : [];
     const keys = Object.keys(FZF); if (keys.length > 10) delete FZF[keys[0]]; return (FZF[key] = { H, pores, n }); }
   /* close-up sample of the wall, drawn flat with light from the top left: what the texture looks like up close */
-  function fzSwatch(kind, cv, hex, st) { if (st && cv && window.MASSARelief) { const g = cv.getContext('2d'), W = cv.width, Hh = cv.height, im = g.createImageData(W, Hh), d = im.data, c = parseInt((hex || '#f5f5f2').slice(1), 16), px = (kind === 'stone' ? 24 : 12) / W, f = (x, y) => (kind === 'stone' ? MASSARelief.stoneField(500 + x * px, 500 - y * px, st.pd) : MASSARelief.roughField(500 + x * px, 500 - y * px, st.pd, kind)) * st.th; for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const dx = (f(x + 1, y) - f(x - 1, y)) / (2 * px), dy = (f(x, y + 1) - f(x, y - 1)) / (2 * px), L = Math.hypot(dx, dy, 1), sh = Math.max(0.42, Math.min(1.08, 0.55 + 0.6 * (dx * 0.5 + dy * 0.6 + 0.62) / L)), i = (y * W + x) * 4; d[i] = (c >> 16 & 255) * sh; d[i + 1] = (c >> 8 & 255) * sh; d[i + 2] = (c & 255) * sh; d[i + 3] = 255; } g.putImageData(im, 0, 0); return; }
+  function fzSwatch(kind, cv, hex, st) { if (st && cv && window.MASSARelief) { const g = cv.getContext('2d'), W = cv.width, Hh = cv.height, im = g.createImageData(W, Hh), d = im.data, c = parseInt((hex || '#f5f5f2').slice(1), 16), px = (st.w || 24) / W, f = (x, y) => (kind === 'stone' ? MASSARelief.stoneField(500 + x * px, 500 - y * px, st.pd) : MASSARelief.roughField(500 + x * px, 500 - y * px, st.pd, kind)) * st.th; for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const dx = (f(x + 1, y) - f(x - 1, y)) / (2 * px), dy = (f(x, y + 1) - f(x, y - 1)) / (2 * px), L = Math.hypot(dx, dy, 1), sh = Math.max(0.42, Math.min(1.08, 0.55 + 0.6 * (dx * 0.5 + dy * 0.6 + 0.62) / L)), i = (y * W + x) * 4; d[i] = (c >> 16 & 255) * sh; d[i + 1] = (c >> 8 & 255) * sh; d[i + 2] = (c & 255) * sh; d[i + 3] = 255; } g.putImageData(im, 0, 0); return; }
     if (!FZ[kind] || !cv) return; const F = fzField(kind), H = F.H, n = F.n, g = cv.getContext('2d'), W = cv.width, Hh = cv.height, im = g.createImageData(W, Hh), d = im.data;
     const c = parseInt((hex || '#f5f5f2').slice(1), 16), cr = c >> 16 & 255, cg = c >> 8 & 255, cb = c & 255, sx = 307 / W, sy = 115 / Hh, K = 3.2;
     const at = (x, y) => H[((y % n) + n) % n * n + (((x % n) + n) % n)];
@@ -202,8 +202,10 @@ uint hs0(ivec3 p){uint h=uint(p.x)*374761393u^uint(p.y)*668265263u^uint(p.z)*127
 float hs(ivec3 p){return float(hs0(p)>>8)/16777216.0;}
 float sm3(float t){return t*t*(3.0-2.0*t);}
 float vn(vec2 p,int s){ivec2 i=ivec2(floor(p));float a=sm3(p.x-floor(p.x)),b=sm3(p.y-floor(p.y));return mix(mix(hs(ivec3(i,s)),hs(ivec3(i+ivec2(1,0),s)),a),mix(hs(ivec3(i+ivec2(0,1),s)),hs(ivec3(i+ivec2(1,1),s)),a),b);}
-float field(vec2 p,float size,bool c){float P=size*0.5,q=c?3.0:3.5,h=vn(vec2(p.x/(q*P),p.y/P),41)*0.6+vn(vec2(p.x/(q*0.45*P)+9.0,p.y/(0.75*P)+5.0),42)*0.4,t=sm3(clamp((h-0.25)/0.5,0.0,1.0));if(!c)return t;
- float S=5.0*P;ivec2 a=ivec2(floor(p/S));float r=P*(0.35+0.35*hs(ivec3(a,45)));vec2 d=p-(vec2(a)+0.2+0.6*vec2(hs(ivec3(a,43)),hs(ivec3(a,44))))*S;return hs(ivec3(a,46))<0.45&&dot(d,d)<r*r?0.0:0.35+0.65*t;}
+float rmp(float d,float a,float w){return sm3(clamp((d-a)/w,0.0,1.0));}
+float concF(vec2 p,float H){p-=500.0;float W=2.0*H,x=mod(p.x,W),y=mod(p.y,H),S=max(2.4,H*0.3);bool big=H>=7.0;vec2 s=vec2(W/(big?3.0:2.0),H/(big?2.0:1.0));float j=min(min(x,W-x),min(y,H-y)),h=big?length(mod(p,s)-s*0.5)-max(0.42,0.0167*H):9.0,q=9.0;ivec2 a=ivec2(floor(p/S));
+ if(H>=12.0&&hs(ivec3(a,50))<0.13)q=length(p-(vec2(a)+0.2+0.6*vec2(hs(ivec3(a,51)),hs(ivec3(a,52))))*S)-(0.2+0.14*hs(ivec3(a,53)));return min(min(rmp(j,0.12,0.28),rmp(h,-0.12,0.26)),0.45+0.55*rmp(q,-0.1,0.24));}
+float field(vec2 p,float size,bool c){if(c)return concF(p,size);float P=size*0.5,q=3.5,h=vn(vec2(p.x/(q*P),p.y/P),41)*0.6+vn(vec2(p.x/(q*0.45*P)+9.0,p.y/(0.75*P)+5.0),42)*0.4;return sm3(clamp((h-0.25)/0.5,0.0,1.0));}
 float stoneF(vec2 p,float H){float w=0.2*H,u=p.x/H,v=p.y/H,U=p.x+(vn(vec2(u*0.9,v*0.9),1)-0.5)*2.0*w+(vn(vec2(u*3.0,v*3.0),2)-0.5)*0.35*w,W=p.y+(vn(vec2(u*0.7+40.0,v*0.9),3)-0.5)*2.0*w+(vn(vec2(u*3.0,v*3.0+9.0),4)-0.5)*0.35*w,RH=2.2*H,CW=3.6*H;
  int row=int(floor(W/RH));float sh=hs(ivec3(row,7,5))*CW;int c=int(floor((U+sh)/CW));
  #define JIT(i) ((float(i)+(hs(ivec3(i,row,6))-0.5)*0.45)*CW-sh)
@@ -218,8 +220,8 @@ float fieldZ(vec2 p,float z){return z>50.0?stoneF(p,z-100.0):field(p,abs(z),z<0.
 `, FIELDN = `
 #include <normal_fragment_maps>
 if (abs(vPat.z) > 0.01 && vPat.w > 0.0) { vec3 N = normalize(vBN), X = dFdx(-vViewPosition), Y = dFdy(-vViewPosition); if (dot(N, vViewPosition) < 0.0) N = -N; X -= N * dot(N, X); Y -= N * dot(N, Y);
-  vec2 ux = dFdx(vPat.xy), uy = dFdy(vPat.xy); float s = (length(X) + length(Y)) / max(1e-9, length(ux) + length(uy)), Z = vPat.z, S = Z > 50.0 ? Z - 100.0 : abs(Z), fw = max(length(ux), length(uy)) / S, k = vPat.w * s * mix(1.0, 0.45, smoothstep(0.25, 0.9, fw));
-  float h0 = fieldZ(vPat.xy, Z), hx = (fieldZ(vPat.xy + ux, Z) - h0) * k, hy = (fieldZ(vPat.xy + uy, Z) - h0) * k; diffuseColor.rgb *= Z > 50.0 ? mix(0.78, 1.0, smoothstep(0.0, 0.5, h0)) : 0.88 + 0.12 * h0; vec3 R1 = cross(Y, N), R2 = cross(N, X); float det = dot(X, R1); normal = normalize(abs(det) * N - sign(det) * (hx * R1 + hy * R2)); }
+  vec2 ux = dFdx(vPat.xy), uy = dFdy(vPat.xy); float s = (length(X) + length(Y)) / max(1e-9, length(ux) + length(uy)), Z = vPat.z, S = Z > 50.0 ? Z - 100.0 : abs(Z), fw = max(length(ux), length(uy)) / (Z < 0.0 ? 1.6 : S), k = vPat.w * s * mix(1.0, 0.45, smoothstep(0.25, 0.9, fw));
+  float h0 = fieldZ(vPat.xy, Z), hx = (fieldZ(vPat.xy + ux, Z) - h0) * k, hy = (fieldZ(vPat.xy + uy, Z) - h0) * k; diffuseColor.rgb *= Z > 50.0 ? mix(0.78, 1.0, smoothstep(0.0, 0.5, h0)) : Z < 0.0 ? 0.7 + 0.3 * h0 : 0.88 + 0.12 * h0; vec3 R1 = cross(Y, N), R2 = cross(N, X); float det = dot(X, R1); normal = normalize(abs(det) * N - sign(det) * (hx * R1 + hy * R2)); }
 else if (dot(vBN, vBN) > 0.0) { vec3 N = normalize(vBN); normal = dot(N, vViewPosition) < 0.0 ? -N : N; }
 `;
   function patMat(THREE) { const m = new THREE.MeshPhongMaterial({ side: THREE.DoubleSide, flatShading: true, shininess: 4, specular: 0x101010, vertexColors: true });
@@ -339,7 +341,7 @@ else if (dot(vBN, vBN) > 0.0) { vec3 N = normalize(vBN); normal = dot(N, vViewPo
             B.onShape({ pts: sh.pts.concat([c.p]), closed: false }, null, was); return; }
           if (rs && v.top && B && B.onRect && B.rect) { const r = B.rect; rs = null; if (r[2] - r[0] > 0 && r[3] - r[1] > 0) B.onRect(r); } rs = null; });
         cv.addEventListener('pointerup', (e) => { if (v.top || !d0 || !B || !B.onPick || v.key[0] !== 'B' || e.button !== 0 || v.multi) return; const moved = Math.hypot(e.clientX - d0[0], e.clientY - d0[1]); d0 = null; if (moved > 6) return;
-          const r = cv.getBoundingClientRect(); const fk = faceKey(e), id = pickAt(e.clientX - r.left, e.clientY - r.top, r, e.pointerType === 'mouse' ? 8 : 16); if (fk) B.onFace(id, PF, false); else B.onPick(id); }); }
+          const r = cv.getBoundingClientRect(); const fk = faceKey(e), id = pickAt(e.clientX - r.left, e.clientY - r.top, r, e.pointerType === 'mouse' ? 8 : 16); const add = e.shiftKey || e.pointerType !== 'mouse', sub = (e.ctrlKey || e.metaKey) && !e.shiftKey; if (fk) B.onFace(id, PF, false, { add, sub }); else B.onPick(id, { add, sub }); }); }
     }
     B.onFace = opts.onFace || null; B.faceMode = !!opts.faceMode; B.onPick = onPick; B.onRect = opts.onRect || null; B.onShape = opts.onShape || null; B.mode = opts.mode || 'rect'; v.top = !!opts.top; if (!rectEq(B.rect, opts.rect)) { B.rect = opts.rect ? opts.rect.slice() : null; } B.shape = opts.shape || null; B.snap = null; B.ptSel = opts.ptSel === undefined ? null : opts.ptSel; B.noSnap = !!opts.noSnap; B.ghost = null; v.renderer.domElement.style.cursor = v.top && B.mode === 'poly' ? 'crosshair' : ''; if (B.mode === 'poly') { B.rect = null; } showRect(); showPoly();
     B.look = look; B.sel = selSet; B.strong = !!opts.strong; B.outline = !!opts.outline; B.accent = opts.accent === undefined ? 0x1E62C0 : opts.accent; B.skip = new Set(opts.skip || []); B.names = opts.names || {}; B.base = B.base || {};
