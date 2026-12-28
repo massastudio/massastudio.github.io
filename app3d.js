@@ -202,9 +202,8 @@ uint hs0(ivec3 p){uint h=uint(p.x)*374761393u^uint(p.y)*668265263u^uint(p.z)*127
 float hs(ivec3 p){return float(hs0(p)>>8)/16777216.0;}
 float sm3(float t){return t*t*(3.0-2.0*t);}
 float vn(vec2 p,int s){ivec2 i=ivec2(floor(p));float a=sm3(p.x-floor(p.x)),b=sm3(p.y-floor(p.y));return mix(mix(hs(ivec3(i,s)),hs(ivec3(i+ivec2(1,0),s)),a),mix(hs(ivec3(i+ivec2(0,1),s)),hs(ivec3(i+ivec2(1,1),s)),a),b);}
-float rmp(float d,float a,float w){return sm3(clamp((d-a)/w,0.0,1.0));}
-float concF(vec2 p,float H){p-=500.0;float W=2.0*H,x=mod(p.x,W),y=mod(p.y,H),S=max(2.4,H*0.3);bool big=H>=7.0;vec2 s=vec2(W/(big?3.0:2.0),H/(big?2.0:1.0));float j=min(min(x,W-x),min(y,H-y)),h=big?length(mod(p,s)-s*0.5)-max(0.42,0.0167*H):9.0,q=9.0;ivec2 a=ivec2(floor(p/S));
- if(H>=12.0&&hs(ivec3(a,50))<0.13)q=length(p-(vec2(a)+0.2+0.6*vec2(hs(ivec3(a,51)),hs(ivec3(a,52))))*S)-(0.2+0.14*hs(ivec3(a,53)));return min(min(rmp(j,0.12,0.28),rmp(h,-0.12,0.26)),0.45+0.55*rmp(q,-0.1,0.24));}
+float concF(vec2 p,float P){float U=p.x+(vn(vec2(p.x/(1.3*P),p.y/(1.6*P)),61)-0.5)*0.11*P+(vn(vec2(p.x/(0.6*P),p.y/(0.4*P)),66)-0.5)*0.1*P,i=floor(U/P),t=abs(2.0*(U/P-i)-1.0),y=p.y/(5.5*P)+hs(ivec3(int(i),3,64)),j=floor(y),d=min(y-j,1.0-y+j)*5.5;
+ float f=1.0-t*t*t,h=0.6+0.16*vn(vec2(i*3.0,p.y/(0.9*P)),62)+0.1*hs(ivec3(int(i),int(j),65))+0.14*sm3(min(1.0,d/0.22));return clamp(f*h+(vn(vec2(p.x/(0.5*P),p.y/(0.45*P)),63)-0.5)*0.42*f,0.0,1.0);}
 float field(vec2 p,float size,bool c){if(c)return concF(p,size);float P=size*0.5,q=3.5,h=vn(vec2(p.x/(q*P),p.y/P),41)*0.6+vn(vec2(p.x/(q*0.45*P)+9.0,p.y/(0.75*P)+5.0),42)*0.4;return sm3(clamp((h-0.25)/0.5,0.0,1.0));}
 float stoneF(vec2 p,float H){float w=0.2*H,u=p.x/H,v=p.y/H,U=p.x+(vn(vec2(u*0.9,v*0.9),1)-0.5)*2.0*w+(vn(vec2(u*3.0,v*3.0),2)-0.5)*0.35*w,W=p.y+(vn(vec2(u*0.7+40.0,v*0.9),3)-0.5)*2.0*w+(vn(vec2(u*3.0,v*3.0+9.0),4)-0.5)*0.35*w,RH=2.2*H,CW=3.6*H;
  int row=int(floor(W/RH));float sh=hs(ivec3(row,7,5))*CW;int c=int(floor((U+sh)/CW));
@@ -220,8 +219,8 @@ float fieldZ(vec2 p,float z){return z>50.0?stoneF(p,z-100.0):field(p,abs(z),z<0.
 `, FIELDN = `
 #include <normal_fragment_maps>
 if (abs(vPat.z) > 0.01 && vPat.w > 0.0) { vec3 N = normalize(vBN), X = dFdx(-vViewPosition), Y = dFdy(-vViewPosition); if (dot(N, vViewPosition) < 0.0) N = -N; X -= N * dot(N, X); Y -= N * dot(N, Y);
-  vec2 ux = dFdx(vPat.xy), uy = dFdy(vPat.xy); float s = (length(X) + length(Y)) / max(1e-9, length(ux) + length(uy)), Z = vPat.z, S = Z > 50.0 ? Z - 100.0 : abs(Z), fw = max(length(ux), length(uy)) / (Z < 0.0 ? 1.6 : S), k = vPat.w * s * mix(1.0, 0.45, smoothstep(0.25, 0.9, fw));
-  float h0 = fieldZ(vPat.xy, Z), hx = (fieldZ(vPat.xy + ux, Z) - h0) * k, hy = (fieldZ(vPat.xy + uy, Z) - h0) * k; diffuseColor.rgb *= Z > 50.0 ? mix(0.78, 1.0, smoothstep(0.0, 0.5, h0)) : Z < 0.0 ? 0.7 + 0.3 * h0 : 0.88 + 0.12 * h0; vec3 R1 = cross(Y, N), R2 = cross(N, X); float det = dot(X, R1); normal = normalize(abs(det) * N - sign(det) * (hx * R1 + hy * R2)); }
+  vec2 ux = dFdx(vPat.xy), uy = dFdy(vPat.xy); float s = (length(X) + length(Y)) / max(1e-9, length(ux) + length(uy)), Z = vPat.z, S = Z > 50.0 ? Z - 100.0 : abs(Z), fw = max(length(ux), length(uy)) / S, k = vPat.w * s * mix(1.0, 0.45, smoothstep(0.25, 0.9, fw));
+  float h0 = fieldZ(vPat.xy, Z), hx = (fieldZ(vPat.xy + ux, Z) - h0) * k, hy = (fieldZ(vPat.xy + uy, Z) - h0) * k; diffuseColor.rgb *= Z > 50.0 ? mix(0.78, 1.0, smoothstep(0.0, 0.5, h0)) : Z < 0.0 ? mix(0.62, 1.0, smoothstep(0.0, 0.55, h0)) : 0.88 + 0.12 * h0; vec3 R1 = cross(Y, N), R2 = cross(N, X); float det = dot(X, R1); normal = normalize(abs(det) * N - sign(det) * (hx * R1 + hy * R2)); }
 else if (dot(vBN, vBN) > 0.0) { vec3 N = normalize(vBN); normal = dot(N, vViewPosition) < 0.0 ? -N : N; }
 `;
   function patMat(THREE) { const m = new THREE.MeshPhongMaterial({ side: THREE.DoubleSide, flatShading: true, shininess: 4, specular: 0x101010, vertexColors: true });
