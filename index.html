@@ -247,8 +247,8 @@ textarea{width:100%;font:inherit;border:1.5px solid #1F1C1A;border-radius:10px;p
 <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="engine.js?v=43"></script>
-<script src="relief.js?v=8"></script>
-<script src="app3d.js?v=51"></script>
+<script src="relief.js?v=9"></script>
+<script src="app3d.js?v=52"></script>
 <script>
 {
 const DL0='2026-12-17';
@@ -409,7 +409,7 @@ const seenKey=()=>[S.a.file,S.a.model.cropK||0,S.a.sel.join(','),S.a.scale,pBodi
 function seenReady(){const k=seenKey(),a=S.a;if(a.seenK===k)return Promise.resolve();if(a.seenRun&&a.seenRun.k===k)return a.seenRun.p;const B=pBodies(),n=B.reduce((s,b)=>s+b.tris.length,0),all=new Float32Array(n),T=[];let o=0;B.forEach(b=>{all.set(b.tris,o);if(b.tris.length/9<=20000)T.push([b,o/9]);o+=b.tris.length});
  const p=new Promise(ok=>{TX2.q=new Map([['seen',{seen:{all,parts:T.map(([b,f])=>[f,b.tris.length/9])},ok:r=>{let j=0;B.forEach(b=>{b.seen=null});if(r)T.forEach(([b])=>{const m=b.tris.length/9;const f=b.seen=r.slice(j,j+m),G=surfOf(b),on=new Set();j+=m;/* a surface is textured whole or not at all */for(let i=0;i<m;i++)if(f[i])on.add(G[i]);for(let i=0;i<m;i++)f[i]=on.has(G[i])?1:0});B.forEach(b=>{b.sk=k});a.seenK=k;a.seenRun=null;ok();texShow()}}],...TX2.q]);texNext()});a.seenRun={k,p};return p}
 function carveJob(b,fine){const k=kOf(),L=lk(b.id),F=facesOf(b.id);let A=0;pBodies().forEach(x=>{if(isCarved(x))A+=carveArea(x)*k*k});
- const eP=Math.round(MASSARelief.edgeFor(A,TX2.max||1500000,.25)*50)/50,edge=fine?eP:Math.max(eP,Math.round(MASSARelief.edgeFor(A,250000,.3)*50)/50),base=L.t==='smooth'?null:Object.assign(carveSpec(L.t,L.r||0,eP),{walls:L.t==='stone'}),specs=F.map(f=>carveSpec(f.t,f.r,eP));
+ const eP=Math.round(MASSARelief.edgeFor(A,TX2.max||1500000,L.t==='stone'?.18:.25)*50)/50,edge=fine?eP:Math.max(eP,Math.round(MASSARelief.edgeFor(A,L.t==='stone'?550000:250000,.25)*50)/50),base=L.t==='smooth'?null:Object.assign(carveSpec(L.t,L.r||0,eP),{walls:L.t==='stone'}),specs=F.map(f=>carveSpec(f.t,f.r,eP));
  let of=null;if(F.length){const G=surfOf(b),at=new Map(F.map((f,i)=>[f.g,i]));of=new Int16Array(G.length).fill(-1);for(let i=0;i<G.length;i++){const q=at.get(G[i]);if(q!==undefined)of[i]=q}}
  return {b,k,key:JSON.stringify([k,edge,base,F.map(f=>f.g),specs,b.sk]),o:{seen:b.seen||null,shade:!fine,edge,base,of,specs}}}
 function reliefOf(b){const a=S.a;if(!a.model||!b||!b.tris||!window.MASSARelief||!isCarved(b))return null;if(S.a.seenK!==seenKey()){seenReady();return b.rt||null}const x=carveJob(b,false);if(b.rk===x.key)return b.rt;
@@ -1122,7 +1122,7 @@ document.addEventListener('focusin',e=>{const r=e.target.closest&&e.target.close
 <script src="qr.js?v=1"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="live.js?v=37"></script>
+<script src="live.js?v=38"></script>
 <script src="club.js?v=1"></script>
 <script src="desk.js?v=24"></script>
 <script src="sitegeo.js?v=5"></script>
