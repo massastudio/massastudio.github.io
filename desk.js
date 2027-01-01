@@ -212,7 +212,7 @@ const PEI=`<svg viewBox="0 0 300 312" aria-hidden="true"><defs>
 
 function plateHTML(){const a=S.a;let st='';
  if(a.err)st=`<div class="plate-st"><div class="card" role="alert"><b>${esc(a.err.t)}</b><span>${a.err.m}</span><button class="btn-u" data-dkpick="1">בחירת קובץ אחר</button></div></div>`;
- else if(a.file&&(a.up<100||a.parsing||!a.model))st=`<div class="plate-st" aria-live="polite"><div class="card"><b>${esc(a.file)}</b><div class="bar"><span style="width:${a.up<100?a.up:100}%"></span></div><span style="color:#6E6761">${a.up<100?'מעלים את הקובץ…':a.server?'הקובץ יעובד אצלנו':'קוראים את המודל…'}</span></div></div>`;
+ else if(a.file&&(a.up<100||a.parsing||!a.model))st=`<div class="plate-st" aria-live="polite"><div class="card"><b>${esc(a.file)}</b>${H.pgHTML()}</div></div>`;
  return `<div class="plate">${PEI}${st||`<button class="plate-dz" data-dkpick="1"><b>גוררים לכאן את הקובץ</b><span>או לחיצה לבחירה מהמחשב</span><small>Rhino · STL · OBJ · 3MF</small></button>`}</div>`}
 
 function userPanel(){const f=window.__massaFirst?window.__massaFirst():'',dl=S.deadline;

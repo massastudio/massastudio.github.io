@@ -7,7 +7,18 @@
   function rhino() { if (!rhinoP) rhinoP = loadScript('https://cdn.jsdelivr.net/npm/rhino3dm@8.17.0/rhino3dm.js').then(() => window.rhino3dm()).catch(() => { rhinoP = null; throw new Error('lib'); }); return rhinoP; }
 
   /* read a model from an ArrayBuffer; resolves {model} or rejects with a code */
-  async function load(name, buf) {
+  /* o: {src: the File, on(0..1, stage), ctl: gets stop()}. the file is opened in a worker of its own, so the page keeps moving and its memory is freed at the end.
+     where a worker cannot run, or cannot fetch the Rhino reader, it is opened here as before */
+  function load(name, buf, o) {
+    o = o || {}; if (!window.Worker) return loadHere(name, buf);
+    return new Promise((ok, no) => { let w, live = false; const end = () => { if (w) w.terminate(); w = null; }, here = () => { end(); loadHere(name, buf).then(ok, no); };
+      try { w = new Worker('worker.js?' + ((document.querySelector('script[src^="engine.js"]').getAttribute('src').split('?')[1]) || '')); } catch (e) { return here(); }
+      if (o.ctl) o.ctl.stop = () => { end(); no(new Error('stop')); };
+      w.onerror = (e) => { if (e.preventDefault) e.preventDefault(); if (!w) return; if (live) { end(); no(new Error('bad')); } else here(); };
+      w.onmessage = (e) => { const m = e.data; if (!w) return; live = true; if (m.p !== undefined) { if (o.on) o.on(m.p, m.s); return; } if (m.err === 'lib') return here(); end(); if (m.err) no(new Error(m.err)); else ok(m.ok); };
+      w.postMessage({ id: 1, op: 'load', name, src: o.src || buf }); });
+  }
+  async function loadHere(name, buf) {
     const ext = (name.split('.').pop() || '').toLowerCase();
     const libs = { fflate: window.fflate };
     if (ext === '3dm') libs.rhino = await rhino();

@@ -180,6 +180,13 @@ function mainAction(o){
   return null;
 }
 
+/* המילוי הפנימי: ההמלצה של האתר נשמרת ב-spec. אם העובד שינה ידנית ב-Bambu Studio, מה שהודפס בפועל נשמר ב-prep_checks.infill */
+const INFN={lightning:'Lightning',adaptivecubic:'Adaptive Cubic',gyroid:'Gyroid',grid:'Grid',cubic:'Cubic',line:'Line',rectilinear:'Rectilinear',triangles:'Triangles',honeycomb:'Honeycomb','3dhoneycomb':'3D Honeycomb'};
+const infTxt=f=>`<bdi>${esc(INFN[f.pattern]||f.pattern)} ${+f.density}%</bdi>`;
+function infUsed(o){const r=(o.spec||{}).infill,m=(o.prep_checks||{}).infill;return m?{...m,manual:true}:r||null}
+function infForm(o){const f=infUsed(o);return `<form id="iform" data-oid="${o.id}" class="grid2"><label class="field">סוג המילוי<select class="in" name="p" dir="ltr">${Object.entries(INFN).map(([k,n])=>`<option value="${k}" ${k===f.pattern?'selected':''}>${n}</option>`).join('')}</select></label>
+   <label class="field">צפיפות (%)<input class="in" name="i" type="number" min="0" max="100" step="1" required value="${+f.density}" inputmode="numeric" dir="ltr"></label>
+   <div class="act" style="grid-column:1/-1;margin:0"><button class="btn sm" type="submit">שמירה</button><button class="lnk" type="button" data-inf="0">ביטול</button></div></form>`}
 /* שלבי העבודה של העובד: רק מה שצריך לעשות ידנית. מה שהאתר כבר הכין מופיע בנפרד (autoDone) ואין מה לסמן בו */
 function steps(o){const sp=o.spec||{},L=[],ok=!!o.print_file_path,cols=usedColors(o),nm=id=>{const c=colorOf(id);return c?c.name:id},sw=id=>{const c=colorOf(id);return `<span class="sw" style="background:${c?c.hex:'#ccc'}"></span>`},
   dl=`<button class="btn" data-pfile="${o.id}">הורדת קובץ ההדפסה</button>`,org=o.file_path?`<button class="lnk" data-file="${o.id}">הקובץ המקורי</button>`:'';
@@ -189,14 +196,14 @@ function steps(o){const sp=o.spec||{},L=[],ok=!!o.print_file_path,cols=usedColor
      ${!all&&has('בלי עובי')?card('משטחים בלי עובי',`פותחים את הקובץ המקורי ב-Rhino ונותנים להם עובי של ${min} לפחות, שהם 1 מ״מ בהדפסה.`):''}
      ${has('לא סגור')?card('המודל לא סגור','יש בו פתח. פותחים את קובץ ההדפסה ב-Bambu Studio, לוחצים על המשולש הכתום ליד שם החלק ובוחרים Repair.'):''}`,
      act:rh&&o.file_path?`<button class="btn" data-file="${o.id}">הורדת הקובץ המקורי</button>${ok?`<button class="lnk" data-pfile="${o.id}">קובץ ההדפסה</button>`:''}`:ok?dl:org})}
-  L.push({k:'open',t:'פתיחת הקובץ',b:ok?`<p>מורידים את הקובץ וגוררים אותו ל-Bambu Studio.</p><p class="tip">מופיע משולש כתום ליד שם של חלק? לוחצים עליו ובוחרים Repair.</p>`:`<p>להזמנה הזו אין קובץ מוכן. מורידים את המקורי, ממירים ל-3MF בקנה מידה 1:${o.scale||1}, ופותחים ב-Bambu Studio.</p>`,act:ok?dl+org:`<button class="btn" data-file="${o.id}">הורדת הקובץ המקורי</button>`});
+  L.push({k:'open',t:'פתיחת הקובץ',b:ok?`<p>מורידים את הקובץ וגוררים אותו ל-Bambu Studio. הקובץ כולל את הצורה והצבעים בלבד, ולכן בוחרים:</p><div class="set"><b>Printer</b><bdi>Bambu Lab X2D, 0.4</bdi><b>Filament</b><bdi>Bambu PLA Matte</bdi><b>Process</b><bdi>0.20mm Standard @BBL X2D</bdi></div><p class="tip">מופיע משולש כתום ליד שם של חלק? לוחצים עליו ובוחרים Repair.</p>`:`<p>להזמנה הזו אין קובץ מוכן. מורידים את המקורי, ממירים ל-3MF בקנה מידה 1:${o.scale||1}, ופותחים ב-Bambu Studio.</p>`,act:ok?dl+org:`<button class="btn" data-file="${o.id}">הורדת הקובץ המקורי</button>`});
   const fz=Object.entries(sp.fuzzy||{}),B=sp.bodies||[];
   L.push({k:'color',t:fz.length?'צבע וטקסטורה':'צבע',b:`<p>טוענים את הגלילים במדפסת לפי הסדר:</p>${(cols.length?cols:['white']).map((id,i)=>`<div class="slot"><b>שקע ${i+1}</b>${sw(id)}${esc(nm(id))}${colorOf(id)&&!colorOf(id).in_stock?' <span class="tag red">חסר במלאי</span>':''}</div>`).join('')}${fz.map(([k,f])=>{const n=B.map((b,i)=>b.texture===k?'body_'+(i+1):null).filter(Boolean);return `<p style="margin:16px 0 8px">טקסטורה ${esc(texName(k))}: בוחרים ב-Bambu Studio את <bdi>${n.slice(0,6).join(', ')}</bdi>${n.length>6?` ועוד ${n.length-6}`:''}, ומגדירים Fuzzy skin:</p><div class="set"><b>Fuzzy skin</b><bdi>${f.mode==='holes'?'Contour and hole':'Contour'}</bdi><b>Thickness</b><bdi>${f.th}</bdi><b>Point distance</b><bdi>${f.pd}</bdi></div>`}).join('')}`});
-  if(sp.infill){const f=sp.infill,nm={lightning:'Lightning',adaptivecubic:'Adaptive Cubic'}[f.pattern]||f.pattern,sv=Math.round(f.save/5)*5;L.push({k:'infill',t:'מילוי פנימי',b:`<p>${{save:'במודל הזה יש הרבה נפח פנימי, ולכן מספיק מילוי קל שתומך בגגות.',tall:'המודל גבוה וצר, ולכן צריך מילוי שמחזק את הקירות.',little:'במודל הזה כמעט אין נפח פנימי, ולכן בוחרים מילוי שמחזק את הקירות.'}[f.why]||''} ב-Bambu Studio, בלשונית Strength:</p><div class="set"><b>Sparse infill pattern</b><bdi>${esc(nm)}</bdi><b>Sparse infill density</b><bdi>${+f.density}%</bdi></div>${sv>=5?`<p class="tip">חוסך כ-${sv}% מהחומר לעומת Grid, ברירת המחדל.</p>`:''}${sp.plot&&f.pattern==='lightning'?'<p class="tip">לחלק הנשלף, שמוציאים ומחזירים ביד, בוחרים Adaptive Cubic.</p>':''}`})}
+  if(sp.infill){const f=sp.infill,u=infUsed(o),nm=INFN[u.pattern]||u.pattern,sv=Math.round(f.save/5)*5;L.push({k:'infill',t:'מילוי פנימי',b:`<p>${u.manual?'המילוי עודכן ידנית. זה מה שנשמר בהזמנה.':{save:'במודל הזה יש הרבה נפח פנימי, ולכן מספיק מילוי קל שתומך בגגות.',tall:'המודל גבוה וצר, ולכן צריך מילוי שמחזק את הקירות.',little:'במודל הזה כמעט אין נפח פנימי, ולכן בוחרים מילוי שמחזק את הקירות.'}[f.why]||''}${u.manual?'':' ב-Bambu Studio, בלשונית Strength:'}</p><div class="set"><b>Sparse infill pattern</b><bdi>${esc(nm)}</bdi><b>Sparse infill density</b><bdi>${+u.density}%</bdi></div>${u.manual?`<p class="tip">ההמלצה של האתר: ${infTxt(f)}. <button class="lnk" data-infreset="1">חזרה להמלצה</button></p>`:''}${S.inf===o.id?infForm(o):`<p><button class="lnk" data-inf="${o.id}">${u.manual?'עדכון נוסף':'שיניתי את המילוי ידנית'}</button></p>`}${!u.manual&&sv>=5?`<p class="tip">חוסך כ-${sv}% מהחומר לעומת Grid, ברירת המחדל.</p>`:''}${sp.plot&&u.pattern==='lightning'?'<p class="tip">לחלק הנשלף, שמוציאים ומחזירים ביד, בוחרים Adaptive Cubic.</p>':''}`})}
   if(sp.support&&sp.support.need){const u=sp.support,tr=u.type!=='normal';L.push({k:'support',t:'תמיכות',b:`<p>${u.areas>1?`במודל יש ${u.areas} אזורים שתלויים באוויר`:'במודל יש אזור אחד שתלוי באוויר'}${tr?'':', ורובם רחבים ושטוחים'}. ב-Bambu Studio, בלשונית Support:</p><div class="set"><b>Enable support</b><bdi>✓</bdi><b>Type</b><bdi>${tr?'tree(auto)':'normal(auto)'}</bdi><b>On build plate only</b><bdi>${u.plate?'✓':'✗'}</bdi>${tr?'<b>Max bridge length</b><bdi>10 mm</bdi>':''}</div><p class="tip">${u.plate?'כל התמיכות עומדות על המשטח, ולכן לא יישארו סימנים על המודל עצמו.':'חלק מהתמיכות עומדות על המודל. אחרי ההדפסה מסירים אותן בעדינות.'}</p>`})}
   if(o.parts>1||sp.plot)L.push({k:'cut',t:'חיתוך לחלקים',b:`${o.parts>1?`<p>בהזמנה יש ${o.parts} חלקים. משטח ההדפסה הוא 25.6 × 25.6 ס״מ, ומה שגדול ממנו נחתך בכלי Cut.${sp.rot?' המודל כבר מיושר, והחיתוך לאורך X ו-Y מקביל אליו.':''}</p>`:''}${sp.plot?`<p>מגרש ההתערבות מודפס בנפרד: ${esc(sp.plot.summary||'')}.</p>`:''}`});
   if(o.status==='prep')L.push({k:'send',t:'שליחה למדפסת',b:'<p>לוחצים Slice, בודקים את התצוגה ושולחים להדפסה.</p>'});
-  else L.push({k:'price',t:'מחיר סופי',b:'<p>לוחצים Slice ומעתיקים לכאן את הזמן והמשקל.</p>'+`<p class="tip">שומרים את הפרויקט בשם <bdi>order-${o.id}.3mf</bdi>, להדפסה אחרי התשלום.</p>`});
+  else L.push({k:'price',t:'מחיר סופי',b:'<p>לוחצים Slice ומעתיקים לכאן את הזמן והמשקל.</p>'+(+o.est_grams>0?`<p class="tip">ההערכה באתר: ${+o.est_grams} גרם, ${+o.est_hours} שעות, בלי תמיכות. יצא הרבה יותר? בודקים את הפרופיל ואת התמיכות לפני ששולחים מחיר.</p>`:'')+`<p class="tip">שומרים את הפרויקט בשם <bdi>order-${o.id}.3mf</bdi>, להדפסה אחרי התשלום.</p>`});
   if((sp.float||[]).length&&!(sp.support&&sp.support.need)){const x=L[L.length-1];x.b=`<div class="fixc"><b>להפעיל תמיכות (Support)</b>יש חלק שלא מחובר לשאר המודל, בשכבה ${sp.float.map(esc).join(', ')}. בלי תמיכות הוא לא יודפס.</div>`+x.b}
   return L}
 const isDone=(o,k)=>!!(o.prep_checks||{})['s_'+k],left=o=>steps(o).slice(0,-1).filter(x=>!isDone(o,x.k)),curStep=o=>{const L=steps(o);return L.findIndex((x,i)=>i===L.length-1||!isDone(o,x.k))};
@@ -235,7 +242,7 @@ function quoteForm(o,ok){const sp=o.spec||{},man=sp.fix==='team'&&sp.fix_manual;
 /* ---------- views ---------- */
 function shell(body){
   const dw=$('#drawer'), keep = dw&&dw.firstChild ? {id:S.shown, y:dw.scrollTop, more:!!($('#dmore')||{}).open, fail:$('#failf')&&!$('#failf').classList.contains('hide'),
-    f:[...dw.querySelectorAll('#qform [name],#failf [name],#snote')].filter(x=>x.value!==x.defaultValue).map(x=>[x.id?'#'+x.id:'#'+x.form.id+' [name='+x.name+']',x.value]), a:(x=>x&&dw.contains(x)?(x.id?'#'+x.id:x.name&&x.form?'#'+x.form.id+' [name='+x.name+']':''):'')(document.activeElement)} : null; S.shown=S.open;
+    f:[...dw.querySelectorAll('#qform [name],#iform [name],#failf [name],#snote')].filter(x=>x.value!==x.defaultValue).map(x=>[x.id?'#'+x.id:'#'+x.form.id+' [name='+x.name+']',x.value]), a:(x=>x&&dw.contains(x)?(x.id?'#'+x.id:x.name&&x.form?'#'+x.form.id+' [name='+x.name+']':''):'')(document.activeElement)} : null; S.shown=S.open;
   const todo = S.orders.filter(o=>['quote','urgent','paywait','fix'].includes(o.status)).length;
   const admin = S.me.role==='admin';
   const tabs = [['board','היום',todo],['desk','מסירה'],['all','כל ההזמנות'],['stock','מלאי צבעים'],...(admin?[['settings','מחירים והגדרות'],['team','צוות']]:[])];
@@ -346,6 +353,7 @@ function drawerHTML(){
    <b>קבלה</b><span>${o.recv==='ship'?'משלוח · '+esc(o.ship_address||'כתובת לא נמסרה'):'איסוף מהטכניון'}</span>
    <b>קנה מידה</b><span>${o.scale?'1:'+o.scale:'—'}${o.parts>1?` · ${o.parts} חלקים`:''}</span>
    <b>הערכה</b><span>${o.est_grams?`כ-${o.est_grams} גרם`:''}${o.est_hours?` · כ-${Math.round(o.est_hours)} שעות`:''}</span>
+   ${infUsed(o)?`<b>מילוי פנימי</b><span>${infTxt(infUsed(o))}${infUsed(o).manual?` <span class="sub">(עודכן ידנית${sp.infill?', ההמלצה '+infTxt(sp.infill):''})</span>`:''}</span>`:''}
    <b>קובץ</b><span dir="ltr" style="text-align:end">${esc(o.file_name||'—')}</span></div></div>
   ${(sp.summary&&sp.summary.length)||sp.crop||sp.deleted||(sp.layers&&sp.layers.length)?`<div class="blk"><h4>מה הסטודנט בחר</h4>${(sp.summary||[]).map(r=>`<div class="ev"><b>${esc(r[0])}</b>: ${esc(r[1])}</div>`).join('')}${sp.layers&&sp.layers.length?`<div class="ev"><b>שכבות להדפסה</b>: ${sp.layers.map(esc).join(', ')}</div>`:''}${sp.crop?'<div class="ev"><b>גבול הדפסה</b>: סומן גבול, ומה שמחוצה לו לא מודפס</div>':''}${sp.deleted?`<div class="ev"><b>פרטים שנמחקו</b>: ${sp.deleted} פעולות מחיקה בקובץ</div>`:''}${sp.site?`<div class="ev"><b>ספריית אתרים</b>: ${esc(sp.site.name)} · 1:${sp.site.scale} · ${sp.site.w} × ${sp.site.h} מ׳ · ${sp.site.buildings} מבנים${sp.site.guessed?` (ל-${sp.site.guessed} מספר הקומות לא אומת)`:''} · <a href="https://www.openstreetmap.org/?mlat=${+sp.site.lat}&mlon=${+sp.site.lng}#map=17/${+sp.site.lat}/${+sp.site.lng}" target="_blank" rel="noopener">במפה</a></div>`:''}${sp.fix_pieces?`<div class="ev"><b>תיקון קובץ</b>: האתר עיבה ${sp.fix_pieces} חלקים דקים ל-1 מ״מ. התיקון כבר בקובץ ההדפסה</div>`:''}${sp.fix==='team'?`<div class="ev"><b>תיקון קובץ</b>: ${sp.fix_manual?'ידני, בהצעת מחיר':'אוטומטי'}</div>`:''}<p class="sub" style="margin:6px 0 0">הקובץ שמור כמו שהועלה. החיתוך, המחיקות והתיקונים מתוארים כאן.</p></div>`:''}
   <div class="blk"><h4>צבעים לטעינה במדפסת</h4>${cols.length?cols.map((id,i)=>{const c=colorOf(id);return `<div class="slot"><b>שקע ${i+1}</b><span class="sw" style="background:${c?c.hex:'#ccc'}"></span>${esc(c?c.name:id)}${c&&!c.in_stock?' <span class="tag red">חסר במלאי</span>':''}</div>`}).join(''):'<p class="sub">צבע אחד, לבן כברירת מחדל.</p>'}
@@ -360,7 +368,7 @@ function drawerHTML(){
   <div class="blk"><h4>היסטוריה</h4>${S.events.map(e=>`<div class="ev">${fmtT(e.at)} · ${esc(e.kind==='status'?e.note.replace(/\w+/g,w=>ST[w]||w):e.kind==='created'?'ההזמנה נוצרה'+(e.note?' · '+e.note:''):e.note||e.kind)}</div>`).join('')||'<p class="sub">—</p>'}</div></details>`;
 }
 async function openOrder(id){
-  if(S.open!==id) S.step=null; S.open = id;
+  if(S.open!==id) S.step=S.inf=null; S.open = id;
   const {data} = await sb.from('order_events').select('*').eq('order_id', id).order('at',{ascending:false});
   S.events = data||[]; render();
   setTimeout(()=>{const x=$('#drawer .x'); x&&document.activeElement===document.body&&x.focus()},0);
@@ -423,6 +431,9 @@ document.addEventListener('submit', async e=>{
     const fid=S.open; if(await act('staff_fail',{oid:fid,new_date:e.target.d.value,note:e.target.n.value||'תקלה בהדפסה'},'התקלה נרשמה')){ if(await notify(fid,'failed')) toast('נשלח מייל לסטודנט על התקלה והמועד החדש') }
   }
 });
+async function saveInf(v,b){ const o=S.orders.find(x=>x.id===S.open); if(!o) return; const ch={...(o.prep_checks||{})}; if(v) ch.infill=v; else delete ch.infill; if(b) b.disabled=true;
+  const {error}=await sb.from('orders').update({prep_checks:ch}).eq('id',o.id); if(error){ if(b) b.disabled=false; return toast('לא נשמר') } o.prep_checks=ch; S.inf=null; toast(v?'המילוי עודכן':'חזרנו להמלצה של האתר'); render() }
+document.addEventListener('submit', e=>{ if(e.target.id!=='iform') return; e.preventDefault(); const f=e.target, n=Math.round(+f.elements.i.value); if(!(n>=0&&n<=100)) return; saveInf({pattern:f.elements.p.value,density:n,at:new Date().toISOString(),by:S.user.id},f.querySelector('[type=submit]')) });
 document.addEventListener('click', async e=>{
   const t = e.target.closest('button,[data-open],[data-close]'); if(!t) return;
   const d = t.dataset;
@@ -434,7 +445,9 @@ document.addEventListener('click', async e=>{
   if(d.open){ return openOrder(+d.open) }
   if(d.pick){ S.q=d.pick; return render() }
   if(d.failopen!==undefined){ $('#failf').classList.toggle('hide', d.failopen==='0'); if(d.failopen!=='0') $('#failf [name=d]').focus(); return }
-  if(d.step!==undefined){ S.step=+d.step; return render() }
+  if(d.inf!==undefined){ S.inf=+d.inf||null; return render() }
+  if(d.infreset){ return saveInf(null,t) }
+  if(d.step!==undefined){ S.inf=null; S.step=+d.step; return render() }
   if(d.done){ const o=S.orders.find(x=>x.id===S.open); if(!o) return; const k='s_'+d.done, ch={...(o.prep_checks||{})}; ch[k]=!ch[k]; t.disabled=true; const {error}=await sb.from('orders').update({prep_checks:ch}).eq('id',o.id); if(error){ t.disabled=false; return toast('לא נשמר') } o.prep_checks=ch; S.step=null; return render() }
   if(d.pfile){ const o=S.orders.find(x=>x.id===+d.pfile); toast('מורידים את הקובץ…'); const {data,error}=await sb.storage.from('models').download(o.print_file_path); if(error) return toast('הקובץ לא נמצא');
     const gz=/\.gz$/.test(o.print_file_path), raw=gz?fflate.gunzipSync(new Uint8Array(await data.arrayBuffer())):data; const u=URL.createObjectURL(raw instanceof Blob?raw:new Blob([raw])); const a=document.createElement('a'); a.href=u; a.download=`order-${o.id}_1-${o.scale||1}.${gz?'obj':'3mf'}`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); return }

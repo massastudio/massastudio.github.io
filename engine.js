@@ -12,6 +12,10 @@
   const UNIT_MM = { mm: 1, cm: 10, m: 1000, in: 25.4, ft: 304.8 };
 
   /* ---------- helpers ---------- */
+  /* real progress: the long loops report how far they are. span(a, b, fn) = fn is the part from a to b of the job around it. without a listener it costs nothing */
+  let PGF = null, PG0 = 0, PG1 = 1, PGT = 0;
+  function pg(x) { if (!PGF) return; const n = Date.now(); if (n - PGT < 80) return; PGT = n; PGF(PG0 + (PG1 - PG0) * Math.min(1, x)); }
+  function span(a, b, fn, stage) { if (!PGF) return fn(); const p = PG0, q = PG1; PG0 = p + a * (q - p); PG1 = p + b * (q - p); PGF(PG0, stage); try { return fn(); } finally { PG0 = p; PG1 = q; } }
   function td(u8) { return new TextDecoder('utf-8').decode(u8); }
   function extOf(name) { const i = name.lastIndexOf('.'); return i < 0 ? '' : name.slice(i + 1).toLowerCase(); }
   function pushTri(arr, a, b, c) { arr.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); }
@@ -24,7 +28,7 @@
       const n = dv.getUint32(80, true);
       if (84 + n * 50 === buf.byteLength) {
         const t = new Float32Array(n * 9);
-        for (let i = 0; i < n; i++) { const o = 84 + i * 50 + 12; for (let k = 0; k < 9; k++) t[i * 9 + k] = dv.getFloat32(o + k * 4, true); }
+        for (let i = 0; i < n; i++) { if (!(i & 8191)) pg(i / n); const o = 84 + i * 50 + 12; for (let k = 0; k < 9; k++) t[i * 9 + k] = dv.getFloat32(o + k * 4, true); }
         return { layers: [layer('המודל', t)], units: null };
       }
     }
@@ -40,7 +44,9 @@
     let cur = 'המודל', curArr = [];
     groups.set(cur, curArr);
     const idx = (s) => { const i = parseInt(s.split('/')[0], 10); return i < 0 ? v.length + i : i - 1; };
+    let ln = 0;
     for (const raw of lines) {
+      if (!(ln++ & 8191)) pg(ln / lines.length);
       const l = raw.trim(); if (!l || l[0] === '#') continue;
       const p = l.split(/\s+/);
       if (p[0] === 'v') v.push([+p[1], +p[2], +p[3]]);
@@ -71,6 +77,7 @@
       const xml = td(files[k]); if (k === main) { mainXml = xml; const u = /<model[^>]*\bunit="([^"]+)"/.exec(xml); if (u) unit = u[1]; }
       const objRe = /<object\b([^>]*)>([\s\S]*?)<\/object>/g; let m;
       while ((m = objRe.exec(xml))) {
+        pg((keys.indexOf(k) + m.index / xml.length) / keys.length);
         const a = attrs(m[1]), body = m[2], o = { name: a.name || ('אובייקט ' + a.id), v: [], t: [], comps: [] };
         const vRe = /<vertex\b([^>]*)\/?>/g; let q; while ((q = vRe.exec(body))) { const b = attrs(q[1]); o.v.push([+b.x, +b.y, +b.z]); }
         const tRe = /<triangle\b([^>]*)\/?>/g; while ((q = tRe.exec(body))) { const b = attrs(q[1]); o.t.push([+b.v1, +b.v2, +b.v3]); }
@@ -92,18 +99,18 @@
 
   /* ---------- 3DM (Rhino) ---------- */
   function parse3DM(buf, rhino) {
-    const doc = rhino.File3dm.fromByteArray(new Uint8Array(buf));
+    const doc = span(0, 0.25, () => rhino.File3dm.fromByteArray(new Uint8Array(buf)), 'open');
     if (!doc) throw new Error('bad');
     const us = doc.settings().modelUnitSystem, U = rhino.UnitSystem;
     const units = us === U.Millimeters ? 'mm' : us === U.Centimeters ? 'cm' : us === U.Meters ? 'm' : us === U.Inches ? 'in' : us === U.Feet ? 'ft' : null;
     const lt = doc.layers(), L = [];
     for (let i = 0; i < lt.count; i++) { const ly = lt.get(i); L.push({ name: ly.fullPath || ly.name, visible: ly.visible, objects: 0, arr: [] }); }
-    const objs = doc.objects(); let noMesh = 0, other = 0;
+    const objs = doc.objects(); let noMesh = 0, other = 0, oi = 0;
     const addMesh = (mesh, arr) => {
       if (!mesh) return false;
       try { mesh.faces().convertQuadsToTriangles(); } catch (e) {}
       const vs = mesh.vertices(), fs = mesh.faces(), n = fs.count; if (!n) return false;
-      for (let f = 0; f < n; f++) { const q = fs.get(f); pushTri(arr, vs.get(q[0]), vs.get(q[1]), vs.get(q[2])); if (q[3] !== q[2]) pushTri(arr, vs.get(q[0]), vs.get(q[2]), vs.get(q[3])); }
+      for (let f = 0; f < n; f++) { if (!(f & 511)) pg((oi + f / n) / objs.count); const q = fs.get(f); pushTri(arr, vs.get(q[0]), vs.get(q[1]), vs.get(q[2])); if (q[3] !== q[2]) pushTri(arr, vs.get(q[0]), vs.get(q[2]), vs.get(q[3])); }
       return true; };
     let blocks = 0; const idefs = doc.instanceDefinitions();
     const geomMesh = (g, arr) => { const T = rhino.ObjectType, ty = g.objectType; let ok = false;
@@ -120,7 +127,8 @@
       return ok; }
     function applyX(x, a) { const m = x.toFloatArray(true); for (let i = 0; i < a.length; i += 3) { const p = a[i], q = a[i + 1], r = a[i + 2];
       a[i] = m[0] * p + m[1] * q + m[2] * r + m[3]; a[i + 1] = m[4] * p + m[5] * q + m[6] * r + m[7]; a[i + 2] = m[8] * p + m[9] * q + m[10] * r + m[11]; } }
-    for (let i = 0; i < objs.count; i++) {
+    span(0.25, 1, () => { for (let i = 0; i < objs.count; i++) {
+      oi = i; pg(i / objs.count);
       const ro = objs.get(i), g = ro.geometry(), at = ro.attributes(), li = at.layerIndex;
       if (at.isInstanceDefinitionObject) continue;
       const tgt = L[li] || (L[li] = { name: 'שכבה ' + li, visible: true, objects: 0, arr: [] });
@@ -131,7 +139,7 @@
       else if (ty === T.InstanceReference) { try { ok = addBlock(g, g.xform.toFloatArray ? null : null, tgt.arr, 0); } catch (e) { ok = false; } if (!ok) blocks++; }
       else other++;
       if (ok) tgt.objects++;
-    }
+    } }, 'read');
     const layers = L.filter((l) => l && l.arr.length).map((l) => layer(l.name, l.arr, { visible: l.visible, objects: l.objects }));
     const warnings = [];
     if (noMesh) warnings.push({ k: 'nomesh', n: noMesh });
@@ -188,7 +196,7 @@
     const nT = t.length / 9, tol = Math.max(diag * 1e-6, 1e-9), W = weld(t, tol), ids = W.ids, nv = W.n, pos = new Float32Array(nv * 3);
     for (let v = 0; v < nv; v++) { const i = W.first[v] * 3; pos[v * 3] = t[i]; pos[v * 3 + 1] = t[i + 1]; pos[v * 3 + 2] = t[i + 2]; }
     const edges = new Map(); let degenerate = 0;
-    for (let f = 0; f < nT; f++) { const a = ids[f * 3], b = ids[f * 3 + 1], c = ids[f * 3 + 2];
+    for (let f = 0; f < nT; f++) { if (!(f & 4095)) pg(0.25 + 0.45 * f / nT); const a = ids[f * 3], b = ids[f * 3 + 1], c = ids[f * 3 + 2];
       if (a === b || b === c || a === c) { degenerate++; continue; }
       for (const [p, q] of [[a, b], [b, c], [c, a]]) { const k = p < q ? p * 4294967296 + q : q * 4294967296 + p; const e = edges.get(k); if (e) e.push(f); else edges.set(k, [f]); } }
     const par = new Int32Array(nT).map((_, i) => i); const find = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
@@ -256,6 +264,7 @@
     const out = [], n = Math.min(maxSamples || 2500, Math.max(600, nT * 2)); let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const per = nT > 60000 ? 1 : 3, ev = every ? nT * per : 0; /* every: also points on each triangle, so no small face is missed */
     for (let s = -ev; s < n; s++) {
+      if (!(s & 255)) pg(0.15 + 0.85 * (s + ev) / (n + ev));
       const r = rnd() * tot; let lo = 0, hi = nT - 1; if (s >= 0) while (lo < hi) { const md = (lo + hi) >> 1; if (areas[md] < r) lo = md + 1; else hi = md; } else lo = Math.floor((s + ev) / per);
       const f = lo, i = f * 9; if (!AR[f] || skip && skip[f]) continue; const nx = NX[f], ny = NY[f], nz = NZ[f];
       let u = rnd(), w = rnd(); if (u + w > 1) { u = 1 - u; w = 1 - w; }
@@ -495,9 +504,9 @@
   function floating(model, sel, maxTris) {
     const f = UNIT_MM[model.units] || 1, q = 1 / f, tol = 20 / f, lift = 50 / f; let total = 0; sel.forEach((i) => { total += (model.layers[i] ? model.layers[i].tris.length / 9 : 0); });
     if (total > (maxTris || 1500000)) return { skipped: true, list: [] };
-    const all = [];
+    const all = []; let dn0 = 0;
     sel.forEach((li) => { const t = model.layers[li] && model.layers[li].tris; if (!t || !t.length) return; const n = t.length / 9, key = new Map(), vid = new Int32Array(n * 3); let nv = 0;
-      for (let i = 0; i < n * 3; i++) { const k = Math.round(t[i * 3] / q) + ',' + Math.round(t[i * 3 + 1] / q) + ',' + Math.round(t[i * 3 + 2] / q); let v = key.get(k); if (v === undefined) { v = nv++; key.set(k, v); } vid[i] = v; }
+      for (let i = 0; i < n * 3; i++) { const k = Math.round(t[i * 3] / q) + ',' + Math.round(t[i * 3 + 1] / q) + ',' + Math.round(t[i * 3 + 2] / q); let v = key.get(k); if (v === undefined) { v = nv++; key.set(k, v); } vid[i] = v; if (!(i & 8191)) pg((dn0 + i / 3 * 0.8) / total); } dn0 += n;
       const p = new Int32Array(nv); for (let i = 0; i < nv; i++) p[i] = i; const fd = (x) => { while (p[x] !== x) { p[x] = p[p[x]]; x = p[x]; } return x; };
       for (let i = 0; i < n; i++) { const a = fd(vid[i * 3]); p[fd(vid[i * 3 + 1])] = a; p[fd(vid[i * 3 + 2])] = a; }
       const C = new Map(); for (let i = 0; i < n; i++) { const r = fd(vid[i * 3]); let c = C.get(r); if (!c) { c = { layer: li, mn: [Infinity, Infinity, Infinity], mx: [-Infinity, -Infinity, -Infinity], tris: [] }; C.set(r, c); } c.tris.push(i);
@@ -581,18 +590,18 @@
   function thinParts(model, sel, scale, target, only) {
     const f = UNIT_MM[model.units] || 1, need = (target || MIN_WALL * 1.04) * scale, idx = sel.filter((i) => model.layers[i] && model.layers[i].tris.length), t = concat(idx.map((i) => model.layers[i])); if (!t.length) return null; if (f !== 1) for (let i = 0; i < t.length; i++) t[i] *= f;
     const start = [], lOf = new Int32Array(t.length / 9); let acc = 0; idx.forEach((li, j) => { start.push(acc); const n = model.layers[li].tris.length / 9; lOf.fill(j, acc, acc + n); acc += n; });
-    const bb = bbox(t), diag = Math.hypot(...bb.size) || 1, solid = topology(t, diag).solid, map = []; for (let i = 0; i < solid.length; i++) if (solid[i]) map.push(i); if (!map.length) return null;
+    const bb = bbox(t), diag = Math.hypot(...bb.size) || 1, solid = span(0, 0.22, () => topology(t, diag)).solid, map = []; for (let i = 0; i < solid.length; i++) if (solid[i]) map.push(i); if (!map.length) return null;
     const nT = map.length, ts = new Float32Array(nT * 9); map.forEach((g, k) => ts.set(t.subarray(g * 9, g * 9 + 9), k * 9));
     const ids = weld(ts, Math.max(diag * 1e-6, 1e-9), (k) => lOf[map[k]]).ids, M = 4294967296, ek = (a, b) => (a < b ? a * M + b : b * M + a);
     const N = new Float64Array(nT * 3), AR = new Float64Array(nT), ed = new Map(), par = new Int32Array(nT).map((_, i) => i), find = (x) => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
-    for (let i = 0; i < nT; i++) { const n = normalOf(ts, i * 9); if (n[3]) { AR[i] = n[3]; N[i * 3] = n[0]; N[i * 3 + 1] = n[1]; N[i * 3 + 2] = n[2]; } const a = ids[i * 3], b = ids[i * 3 + 1], c = ids[i * 3 + 2]; if (a === b || b === c || a === c) continue; for (const [p, q] of [[a, b], [b, c], [c, a]]) { const e = ek(p, q), g = ed.get(e); if (g) { g.push(i); const x = find(g[0]), y = find(i); if (x !== y) par[x] = y; } else ed.set(e, [i]); } }
+    for (let i = 0; i < nT; i++) { if (!(i & 4095)) pg(0.25 + 0.1 * i / nT); const n = normalOf(ts, i * 9); if (n[3]) { AR[i] = n[3]; N[i * 3] = n[0]; N[i * 3 + 1] = n[1]; N[i * 3 + 2] = n[2]; } const a = ids[i * 3], b = ids[i * 3 + 1], c = ids[i * 3 + 2]; if (a === b || b === c || a === c) continue; for (const [p, q] of [[a, b], [b, c], [c, a]]) { const e = ek(p, q), g = ed.get(e); if (g) { g.push(i); const x = find(g[0]), y = find(i); if (x !== y) par[x] = y; } else ed.set(e, [i]); } }
     const nb = (i, j) => { const q = ed.get(ek(ids[i * 3 + j], ids[i * 3 + (j + 1) % 3])); return q && q.length === 2 ? (q[0] === i ? q[1] : q[0]) : -1; }, dn = (a, b) => N[a * 3] * N[b * 3] + N[a * 3 + 1] * N[b * 3 + 1] + N[a * 3 + 2] * N[b * 3 + 2];
-    const F = new Int32Array(nT).fill(-1), fac = []; for (let s0 = 0; s0 < nT; s0++) { if (F[s0] >= 0 || !AR[s0]) continue; const id = fac.length, st = [s0]; F[s0] = id; fac.push({ c: 0, thin: 0 }); while (st.length) { const i = st.pop(); for (let j = 0; j < 3; j++) { const m = nb(i, j); if (m >= 0 && F[m] < 0 && AR[m] && dn(m, s0) > 0.9998) { F[m] = id; st.push(m); } } } }
+    const F = new Int32Array(nT).fill(-1), fac = []; for (let s0 = 0; s0 < nT; s0++) { if (!(s0 & 1023)) pg(0.35 + 0.08 * s0 / nT); if (F[s0] >= 0 || !AR[s0]) continue; const id = fac.length, st = [s0]; F[s0] = id; fac.push({ c: 0, thin: 0 }); while (st.length) { const i = st.pop(); for (let j = 0; j < 3; j++) { const m = nb(i, j); if (m >= 0 && F[m] < 0 && AR[m] && dn(m, s0) > 0.9998) { F[m] = id; st.push(m); } } } }
     /* a face can only be part of a wide plate or a rod if the smooth surface around it is large enough. mouldings and capitals are skipped, which also saves most of the time */
     const sh = new Map(); for (let i = 0; i < nT; i++) { if (!AR[i]) continue; const r = find(i); let S = sh.get(r); if (!S) sh.set(r, S = { f: [], a: 0, thin: 0, d: Infinity }); S.f.push(i); S.a += AR[i]; }
-    const skip = new Uint8Array(nT); { const seen = new Uint8Array(nT); for (let s0 = 0; s0 < nT; s0++) { if (seen[s0] || !AR[s0]) continue; const L = [s0]; let A = AR[s0]; seen[s0] = 1; for (let k = 0; k < L.length; k++) for (let j = 0; j < 3; j++) { const m = nb(L[k], j); if (m >= 0 && !seen[m] && AR[m] && dn(L[k], m) > 0.8) { seen[m] = 1; A += AR[m]; L.push(m); } } if (A < 6 * scale * scale) L.forEach((i) => { skip[i] = 1; }); else if (only && !only.has(idx[lOf[map[s0]]])) L.forEach((i) => { skip[i] = 1; }); else if (L.length > 2500) { const st = Math.ceil(L.length / 1500); L.forEach((i, k) => { if (k % st) skip[i] = 2; }); } } }
+    const skip = new Uint8Array(nT); { const seen = new Uint8Array(nT); for (let s0 = 0; s0 < nT; s0++) { if (!(s0 & 1023)) pg(0.43 + 0.1 * s0 / nT); if (seen[s0] || !AR[s0]) continue; const L = [s0]; let A = AR[s0]; seen[s0] = 1; for (let k = 0; k < L.length; k++) for (let j = 0; j < 3; j++) { const m = nb(L[k], j); if (m >= 0 && !seen[m] && AR[m] && dn(L[k], m) > 0.8) { seen[m] = 1; A += AR[m]; L.push(m); } } if (A < 6 * scale * scale) L.forEach((i) => { skip[i] = 1; }); else if (only && !only.has(idx[lOf[map[s0]]])) L.forEach((i) => { skip[i] = 1; }); else if (L.length > 2500) { const st = Math.ceil(L.length / 1500); L.forEach((i, k) => { if (k % st) skip[i] = 2; }); } } }
     sh.forEach((S) => { S.B = box3(ts, S.f, AR); const b = S.B.s; S.rod = b[0] >= 3 * need && b[1] < 2 * need && b[0] >= 3 * b[1]; if (only && !only.has(idx[lOf[map[S.f[0]]]])) S.rod = false; if (S.rod) S.f.forEach((i) => { if (skip[i] === 1) skip[i] = 0; }); });
-    const smp = thickness(ts, bbox(ts), 20000, true, need, skip), tc = new Int32Array(nT), tn = new Int32Array(nT), td = new Float64Array(nT).fill(Infinity), th = new Int32Array(nT).fill(-1); let nThin = 0;
+    const smp = span(0.55, 0.92, () => thickness(ts, bbox(ts), 20000, true, need, skip)), tc = new Int32Array(nT), tn = new Int32Array(nT), td = new Float64Array(nT).fill(Infinity), th = new Int32Array(nT).fill(-1); let nThin = 0;
     smp.forEach((x) => { const g = fac[F[x.f]]; if (!g) return; g.c++; tc[x.f]++; if (x.d < need * 0.96) { nThin++; g.thin++; tn[x.f]++; if (x.d < td[x.f]) { td[x.f] = x.d; th[x.f] = x.h; } } });
     /* a very finely meshed surface is measured on part of its faces; the faces between them take the answer of the nearest one */
     { let q = []; for (let i = 0; i < nT; i++) if (tc[i]) q.push(i); while (q.length) { const w = []; q.forEach((i) => { for (let j = 0; j < 3; j++) { const m = nb(i, j); if (m < 0 || skip[m] !== 2 || tc[m] || dn(i, m) <= 0.8) continue; tc[m] = 1; if (tn[i]) { tn[m] = 1; td[m] = td[i]; th[m] = th[i]; } w.push(m); const g = fac[F[m]]; if (F[m] !== F[i]) { g.c++; if (tn[i]) g.thin++; } } }); q = w; } }
@@ -706,6 +715,8 @@
     FORMATS: { stl: 'STL', obj: 'OBJ', '3mf': '3MF', '3dm': 'Rhino', skp: 'SketchUp', rvt: 'Revit' },
     SERVER: ['skp', 'rvt'], BED, MIN_WALL,
     /* libs: {fflate, rhino} (rhino only for 3dm) */
+    /* listen to the progress of the next job: fn(0..1, stage). null = stop listening */
+    progress(fn) { PGF = fn || null; PG0 = 0; PG1 = 1; PGT = 0; }, span,
     parse(name, buf, libs) {
       const ext = extOf(name); let r;
       if (ext === 'stl') r = parseSTL(buf); else if (ext === 'obj') r = parseOBJ(buf);
@@ -722,12 +733,12 @@
       opts = opts || {}; const f = UNIT_MM[model.units] || 1, layers = model.layers.filter((_, i) => sel.includes(i));
       const t = concat(layers); if (f !== 1) for (let i = 0; i < t.length; i++) t[i] *= f;
       const lmap = { start: [], idx: [] }; let acc = 0; model.layers.forEach((l, i) => { if (!sel.includes(i)) return; lmap.start.push(acc); lmap.idx.push(i); acc += l.tris.length / 9; });
-      const bb = bbox(t), diag = Math.hypot(...bb.size), topo = topology(t, diag, lmap), vol = Math.abs(volume(t));
+      const bb = bbox(t), diag = Math.hypot(...bb.size), topo = span(0, 0.66, () => topology(t, diag, lmap), 'closed'), vol = Math.abs(volume(t));
       /* the wall check runs only on closed pieces with thickness, i.e. what will really print */
       let ns = 0; for (let i = 0; i < topo.solid.length; i++) ns += topo.solid[i]; let ts = t;
       if (ns < topo.solid.length) { ts = new Float32Array(ns * 9); let k = 0; for (let i = 0; i < topo.solid.length; i++) if (topo.solid[i]) { ts.set(t.subarray(i * 9, i * 9 + 9), k * 9); k++; } }
       delete topo.solid;
-      const th = ts.length ? thickness(ts, bbox(ts), opts.samples) : [];
+      const th = ts.length ? span(0.66, 1, () => thickness(ts, bbox(ts), opts.samples), 'walls') : [];
       return { tris: t.length / 9, bb, size: bb.size, vol, topo, thick: th };
     },
     /* print figures for a scale (1:s) and material */
