@@ -241,8 +241,8 @@ function quoteForm(o,ok){const sp=o.spec||{},man=sp.fix==='team'&&sp.fix_manual;
    <button class="btn" type="submit" style="margin-top:12px">${o.status==='unpaid'?'שליחת המחיר החדש':'שליחת המחיר לסטודנט'}</button></form>`}
 /* ---------- views ---------- */
 function shell(body){
-  const dw=$('#drawer'), keep = dw&&dw.firstChild ? {id:S.shown, y:dw.scrollTop, more:!!($('#dmore')||{}).open, fail:$('#failf')&&!$('#failf').classList.contains('hide'),
-    f:[...dw.querySelectorAll('#qform [name],#iform [name],#failf [name],#snote')].filter(x=>x.value!==x.defaultValue).map(x=>[x.id?'#'+x.id:'#'+x.form.id+' [name='+x.name+']',x.value]), a:(x=>x&&dw.contains(x)?(x.id?'#'+x.id:x.name&&x.form?'#'+x.form.id+' [name='+x.name+']':''):'')(document.activeElement)} : null; S.shown=S.open;
+  const dw=$('#drawer'), keep = dw&&dw.firstChild ? {id:S.shown, y:dw.scrollTop, more:!!($('#dmore')||{}).open, fail:$('#failf')&&!$('#failf').classList.contains('hide'), canc:$('#cancf')&&!$('#cancf').classList.contains('hide')&&($('#cancf').elements.r?$('#cancf').elements.r.checked:true), cancOpen:$('#cancf')&&!$('#cancf').classList.contains('hide'),
+    f:[...dw.querySelectorAll('#qform [name],#iform [name],#failf [name],#cancf [name]:not([type=checkbox]),#snote')].filter(x=>x.value!==x.defaultValue).map(x=>[x.id?'#'+x.id:'#'+x.form.id+' [name='+x.name+']',x.value]), a:(x=>x&&dw.contains(x)?(x.id?'#'+x.id:x.name&&x.form?'#'+x.form.id+' [name='+x.name+']':''):'')(document.activeElement)} : null; S.shown=S.open;
   const todo = S.orders.filter(o=>['quote','urgent','paywait','fix'].includes(o.status)).length;
   const admin = S.me.role==='admin';
   const tabs = [['board','היום',todo],['desk','מסירה'],['all','כל ההזמנות'],['stock','מלאי צבעים'],...(admin?[['settings','מחירים והגדרות'],['team','צוות']]:[])];
@@ -252,7 +252,7 @@ function shell(body){
    <main>${body}</main>
    <div class="scrim" data-close="1"></div><aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dtitle"></aside>`;
   document.body.classList.toggle('open', !!S.open);
-  if(S.open){ const el=$('#drawer'); el.innerHTML = drawerHTML(); const k=keep; if(k&&k.id===S.open){ k.f.forEach(([q,v])=>{const x=el.querySelector(q); if(x) x.value=v}); if(k.more&&$('#dmore')) $('#dmore').open=true; if(k.fail) $('#failf').classList.remove('hide'); el.scrollTop=k.y; const q=$('#qform'); if(q) q.dispatchEvent(new Event('input',{bubbles:true})); if(k.a){const x=el.querySelector(k.a); x&&x.focus()} } }
+  if(S.open){ const el=$('#drawer'); el.innerHTML = drawerHTML(); const k=keep; if(k&&k.id===S.open){ k.f.forEach(([q,v])=>{const x=el.querySelector(q); if(x) x.value=v}); if(k.more&&$('#dmore')) $('#dmore').open=true; if(k.fail) $('#failf').classList.remove('hide'); const cf=$('#cancf'); if(k.cancOpen&&cf){ cf.classList.remove('hide'); if(cf.elements.r) cf.elements.r.checked=k.canc===true } el.scrollTop=k.y; const q=$('#qform'); if(q) q.dispatchEvent(new Event('input',{bubbles:true})); if(k.a){const x=el.querySelector(k.a); x&&x.focus()} } }
 }
 function cardHTML(o){
   const r = risk(o), a = mainAction(o), cols = usedColors(o);
@@ -335,6 +335,18 @@ async function teamView(){
    <div class="bar" style="margin:0"><input class="in" id="invmail" type="email" dir="ltr" placeholder="name@campus.technion.ac.il" style="flex:1"><select class="in" id="invrole"><option value="operator">נציג/ה</option><option value="admin">מנהלת</option></select><button class="btn" data-invite="1">הוספה</button></div>
    <p class="sub">נציג/ה מאשר/ת תשלומים, מעדכן/ת מצב הדפסה ומוסר/ת הזמנות. רק מנהלת משנה מחירים וצוות. ההרשאה ניתנת ברגע שהאדם נכנס עם המייל הזה.</p></div>`;
 }
+/* ביטול או סירוב: לפני המסירה בלבד. מי ששילם מקבל את הכסף בחזרה לפני שההזמנה יורדת מהלוח */
+const CANC=['quote','unpaid','urgent','paywait','fix','queued','prep','printing','finishing','failed'],CWHY=['הקובץ לא מתאים להדפסה','אי אפשר לעמוד במועד שביקשת','החומר או הצבע לא זמינים','ביטלנו לבקשתך'];
+const refuse=o=>['quote','urgent'].includes(o.status),wasPaid=o=>!!(o.paid_at||o.approved_at);
+function cancHTML(o){if(!CANC.includes(o.status))return '';const t=refuse(o)?'סירוב להזמנה':'ביטול ההזמנה';
+  return `<button class="lnk" data-cancopen="1" style="color:var(--red);margin-top:18px">${t}</button>
+  <form id="cancf" class="panel hide" style="margin-top:12px"><h4 style="margin:0 0 8px">${t} #${o.id}</h4>
+   <label class="field">סיבה<select class="in" name="w" required><option value="">בחירת סיבה</option>${CWHY.map(x=>`<option>${x}</option>`).join('')}<option value="other">סיבה אחרת</option></select></label>
+   <label class="field" style="margin-top:10px">פירוט<input class="in" name="n" maxlength="300" placeholder="למשל: הקירות דקים מדי בקנה המידה הזה"></label>
+   <p class="tip" style="margin:8px 0 0">הסטודנט יראה את הסיבה ואת הפירוט, ויקבל מייל. אי אפשר לשחזר הזמנה אחרי ביטול.</p>
+   ${o.status==='printing'?'<p class="tip" style="margin:6px 0 0"><b>ההדפסה כבר התחילה.</b> צריך לעצור אותה במדפסת.</p>':''}
+   ${wasPaid(o)?`<label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:14px"><input type="checkbox" name="r" required style="margin-top:4px"><span>החזרתי לסטודנט ${o.price} ₪ בביט, או שהתשלום לא הגיע</span></label>`:''}
+   <div style="margin-top:12px;display:flex;gap:8px"><button class="btn warn" type="submit">${t}</button><button class="btn sec" type="button" data-cancopen="0">חזרה</button></div></form>`}
 function drawerHTML(){
   const o = S.orders.find(x=>x.id===S.open); if(!o) return '';
   const sp=o.spec||{}, bodies=sp.bodies||[], cols=usedColors(o);
@@ -345,6 +357,7 @@ function drawerHTML(){
    <div class="grid2"><label class="field">מועד חדש<input class="in" type="date" name="d" required min="${new Date().toISOString().slice(0,10)}"></label>
    <label class="field">מה קרה (הסטודנט יראה את זה)<input class="in" name="n" maxlength="200" placeholder="למשל: ההדפסה התנתקה מהמשטח"></label></div>
    <div style="margin-top:10px;display:flex;gap:8px"><button class="btn warn" type="submit">שליחה לסטודנט</button><button class="btn sec" type="button" data-failopen="0">ביטול</button></div></form>
+  ${cancHTML(o)}
   <details class="more" id="dmore"><summary>כל פרטי ההזמנה</summary>
   <div class="blk" style="margin-top:4px"><h4>פרטים</h4><div class="kv">
    <b>סטודנט</b><span>${esc(o.student?.full_name||'')} <span class="sub" dir="ltr">${esc(o.student?.email||'')}</span></span>
@@ -427,6 +440,11 @@ document.addEventListener('submit', async e=>{
     if(error) return loginView('הקוד לא נכון או שפג תוקפו. אפשר לבקש קוד חדש.', true, e.target.e.value);
     const {data} = await sb.auth.getSession(); onSession(data.session);
   }
+  if(e.target.id==='cancf'){ e.preventDefault(); const f=e.target.elements, n=f.n.value.trim(), oid=S.open, b=e.target.querySelector('[type=submit]');
+    if(f.w.value==='other'&&!n){ f.n.focus(); return toast('צריך לכתוב את הסיבה') }
+    b.disabled=true; const {error}=await sb.rpc('staff_cancel',{oid,reason:f.w.value==='other'?n:f.w.value+(n?'. '+n:'')});
+    if(error){ b.disabled=false; return toast('ההזמנה לא בוטלה: '+error.message) }
+    S.open=null; toast(`#${oid} בוטלה`); await load(); if(await notify(oid,'cancelled')) toast(`#${oid} בוטלה, ונשלח מייל לסטודנט`); return }
   if(e.target.id==='failf'){ e.preventDefault();
     const fid=S.open; if(await act('staff_fail',{oid:fid,new_date:e.target.d.value,note:e.target.n.value||'תקלה בהדפסה'},'התקלה נרשמה')){ if(await notify(fid,'failed')) toast('נשלח מייל לסטודנט על התקלה והמועד החדש') }
   }
@@ -444,6 +462,7 @@ document.addEventListener('click', async e=>{
   if(d.close){ S.open=null; return render() }
   if(d.open){ return openOrder(+d.open) }
   if(d.pick){ S.q=d.pick; return render() }
+  if(d.cancopen!==undefined){ const f=$('#cancf'); f.classList.toggle('hide', d.cancopen==='0'); if(d.cancopen!=='0'){ f.elements.w.focus(); f.scrollIntoView({block:'nearest'}) } return }
   if(d.failopen!==undefined){ $('#failf').classList.toggle('hide', d.failopen==='0'); if(d.failopen!=='0') $('#failf [name=d]').focus(); return }
   if(d.inf!==undefined){ S.inf=+d.inf||null; return render() }
   if(d.infreset){ return saveInf(null,t) }

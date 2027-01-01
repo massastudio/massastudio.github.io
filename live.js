@@ -28,7 +28,7 @@ function mapRow(r){
  const st=r.status,state=['quote','unpaid','paywait','urgent','fix'].includes(st)?st:ACTIVE.includes(st)?'active':'past';
  const when=r.delivered_at||r.cancelled_at;
  return {id:r.id,name:r.name,ext:(r.file_name||'').split('.').pop()||'3D',price:r.price,earn:r.earn_points,redeem:r.redeem_points>0,recv:r.recv,parts:r.parts,arr:r.ready_date||r.due_date,
-  state,status:st,db:r,fixes:[r.staff_note||'הנציג ישלח לך פרטים'],meta:st==='cancelled'?`בוטלה${when?' · '+fmt(when.slice(0,10)):''}`:st==='delivered'?`התקבל${when?' · '+fmt(when.slice(0,10)):''}`:''};
+  state,status:st,db:r,fixes:[r.staff_note||'הנציג ישלח לך פרטים'],meta:st==='cancelled'?`בוטלה${when?' · '+fmt(when.slice(0,10)):''}${r.cancel_note?' · '+r.cancel_note:''}`:st==='delivered'?`התקבל${when?' · '+fmt(when.slice(0,10)):''}`:''};
 }
 const isReady=o=>o.db&&['ready','shipped'].includes(o.db.status);
 
