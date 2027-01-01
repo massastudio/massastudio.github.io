@@ -78,7 +78,7 @@ body.desk .cl{grid-template-columns:320px minmax(0,1fr);grid-template-rows:minma
 body.desk .cl-i{overflow:auto;scrollbar-width:thin;scrollbar-color:#D9D2CB transparent}body.desk .cl-i h2{font-size:34px}
 body.desk .cl-v{aspect-ratio:auto;height:100%}body.desk .cl-r{grid-column:1/-1;margin:0}body.desk .cl-rl{margin:0}
 body.desk .cl-cap{right:24px;bottom:24px;padding:14px 22px}body.desk .cl-cap b{font-size:34px}
-@media(max-width:1099px){.cl-i{order:3}.cl-hd{order:0}.cl-pt{margin-top:4px}}`;
+@media(max-width:999px){.cl-i{order:3}.cl-hd{order:0}.cl-pt{margin-top:4px}}`;
 {const s=document.createElement('style');s.textContent=css;document.head.appendChild(s)}
 
 SC.path=()=>{const i=idx(S.path),nx=ST[i+1],pr=nx?Math.round((S.path-ST[i][2])/(nx[2]-ST[i][2])*100):100;if(S.clubAt!==i){S.clubAt=i;S.clubK=i}const k=S.clubK,desk=document.body.classList.contains('desk'),hd=`<h2>המועדון</h2><p class="cl-lead">כל הדפסה מקרבת מהמפה אל הבניין.</p>`;

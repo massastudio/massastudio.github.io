@@ -1,10 +1,10 @@
-/* מסה — האתר במחשב (מסך רחב, 1100 פיקסלים ומעלה).
+/* מסה — האתר במחשב (מסך רחב, 1000 פיקסלים ומעלה).
    לפני כניסה: דף פתיחה מלא — "מעלים קובץ, מקבלים מודל". המודל מוצג כשרטוט (הקובץ) שראש ההדפסה הופך למודל מודפס.
    הרשמה / כניסה נפתחות בלוח צד. בלי חשבון אי אפשר להעלות קובץ, כדי שההזמנות יישמרו.
    אחרי כניסה: סרגל קבוע, פאנל A עם שלבי ההזמנה (מסכי האפליקציה), ואזור B רחב עם המודל. */
 (function(){
 if(!window.MASSA_LIVE||!window.MASSA_HOOK)return;
-const H=window.MASSA_HOOK,S=H.S,esc=H.esc,mq=matchMedia('(min-width:1100px)');
+const H=window.MASSA_HOOK,S=H.S,esc=H.esc,mq=matchMedia('(min-width:1000px)');
 const UNIT=m=>(window.MASSAEngine&&MASSAEngine.UNIT_MM[m.units])||1;
 const isUser=()=>!!(window.__massaUser&&window.__massaUser());
 const NEED='כדי להזמין ולראות הזמנות נכנסים לחשבון. כך כל ההזמנות נשמרות אצלך.';
