@@ -277,7 +277,8 @@ const leftTxt=n=>n<=0?'ההגשה היום':n===1?'נשאר יום אחד להג
 const prevWork=x=>{let y=add(x,-1);while([5,6].includes(d(y).getDay()))y=add(y,-1);return y};
 const daysLeft=()=>Math.max(0,Math.round((d(S.deadline)-d(TODAY))/864e5));
 const workDays=()=>{const o=[],end=S.deadline?add(S.deadline,-1):null;let x=add(TODAY,1);while(o.length<10&&(!end||x<=end)){const w=d(x).getDay();if(w!==5&&w!==6)o.push(x);x=add(x,1)}return o};
-const busy=x=>[2,4].includes(d(x).getDate()%6);
+/* באתר האמיתי: רק ימים שהצוות סגר. הדוגמה היא לאב-טיפוס בלבד */
+const busy=x=>window.MASSA_CFG?!!(window.MASSA_CLOSED&&MASSA_CLOSED.has(x)):[2,4].includes(d(x).getDate()%6);
 const arrive=(day,split)=>add(day,split?3:2);
 const stationIdx=p=>{let i=0;STATIONS.forEach((s,k)=>{if(p>=s[2])i=k});return i};
 /* parts */
@@ -451,7 +452,7 @@ function fzPanel(){const a=S.a;a.fzx=a.fzx||{};return ['rough','concrete','stone
   <label class="fzr"><span>עומק <b id="fzv-${k}-th">${f.th} מ״מ</b></span><input type="range" min="0.2" max="0.8" step="0.05" value="${f.th}" data-fz="${k}|th" aria-label="עומק התבליט במילימטרים"><span class="fzs"><small>עדין</small><small>בולט</small></span></label>
   ${f.set?`<button class="lnk" data-fzreset="${k}" style="font-size:13px">חזרה לגודל לפי קנה המידה</button>`:''}`:''}</div>`}).join('')}
 /* ---- מועד קבלה (מסלול העלאת קובץ) ---- */
-const CAP=20,LEAD=5,PICK='בטכניון, בניין סגו, חוות המחשבים, קומה 2 · א׳–ו׳, בין 10:00 ל-18:00';
+let CAP=20,LEAD=5;const PICK='בטכניון, בניין סגו, חוות המחשבים, קומה 2 · א׳–ו׳, בין 10:00 ל-18:00';
 const isBiz=x=>d(x).getDay()<=4, isLab=x=>d(x).getDay()<=4&&!busy(x);
 const addBiz=(x,n)=>{let y=x;while(n>0){y=add(y,1);if(isBiz(y))n--}return y};
 const subBiz=(x,n)=>{let y=x;while(n>0){y=add(y,-1);if(isBiz(y))n--}return y};
@@ -744,10 +745,12 @@ function aBodies(){const a=S.a;let k,mk;
 function setOff(ids,off){const a=S.a,was={...a.hid};ids.forEach(id=>{a.hid[id]=off});if(!pBodies().length){a.hid=was;S.toast='לפחות חלק אחד צריך להישאר דלוק'}else if(!off&&usedCols().length>MAXC){const c=usedCols(ids)[0]||'white';ids.forEach(id=>{a.look[id]=Object.assign(lk(id),{c})});S.toast=`יש כבר ${MAXC} צבעים, ולכן החלק חזר בצבע ${CK[c][1]}`}render()}
 const lk=id=>Object.assign({c:'white',t:'smooth'},S.a.look[id]||{});
 const usedCols=(skip,all)=>{const sk=new Set(skip||[]);return [...new Set((all?aBodies():pBodies()).filter(b=>!sk.has(b.id)).map(b=>lk(b.id).c))]};
+/* צבעים שהצוות סימן כחסרים במלאי */
+const outCols=()=>usedCols().filter(k=>CK[k]&&CK[k].out);
 const usedTex=()=>{const m={};pBodies().forEach(b=>{const t=lk(b.id).t;if(t!=='smooth')m[t]=(m[t]||0)+1;new Set(facesOf(b.id).map(f=>f.t)).forEach(q=>{if(q!=='smooth'&&q!==t)m[q]=(m[q]||0)+1})});return m};
 function selCommon(f){const ids=S.a.bsel;if(!ids.length)return null;const v=ids.map(i=>lk(i)[f]);return v.every(x=>x===v[0])?v[0]:'mix'}
 function colSheet(){const a=S.a,cur=selCommon('c'),others=usedCols(a.bsel,true),full=others.length>=MAXC;
- const fam=[...new Set(COLS.map(c=>c[3]))].map(f=>`<div class="lbl">${f}</div><div class="cgr">${COLS.filter(c=>c[3]===f).map(c=>{const dis=full&&!others.includes(c[0]);const used=usedCols().includes(c[0]);return `<button class="cs ${cur===c[0]?'on':''}" data-setcol="${c[0]}" ${dis?'disabled':''} aria-pressed="${cur===c[0]}"><span class="cdot" style="background:${c[2]}"></span><b>${c[1]}</b>${used?'<small>בשימוש</small>':''}</button>`}).join('')}</div>`).join('');
+ const fam=[...new Set(COLS.map(c=>c[3]))].map(f=>`<div class="lbl">${f}</div><div class="cgr">${COLS.filter(c=>c[3]===f).map(c=>{const dis=c.out||full&&!others.includes(c[0]);const used=usedCols().includes(c[0]);return `<button class="cs ${cur===c[0]?'on':''}" data-setcol="${c[0]}" ${dis?'disabled':''} aria-pressed="${cur===c[0]}"><span class="cdot" style="background:${c[2]}"></span><b>${c[1]}</b>${c.out?'<small>חסר כרגע</small>':used?'<small>בשימוש</small>':''}</button>`}).join('')}</div>`).join('');
  return `<div class="sh-t"><h3>בחירת צבע</h3><button class="ib" data-sheetx="1" aria-label="סגירה">✕</button></div><p class="sub" style="margin:0 0 4px">ל-${a.bsel.length===aBodies().length?'כל המודל':a.bsel.length===1?aBodies()[a.bsel[0]].name:a.bsel.length+' גושים'} · עד ${MAXC} צבעים בהדפסה אחת (${usedCols().length} בשימוש)</p>${full?`<div class="banner" style="margin:6px 0">כבר יש ${MAXC} צבעים במודל. אפשר לבחור אחד מהם, או לשנות קודם צבע של גוש אחר.</div>`:''}${fam}`}
 
 function cancelSheet(){const o=S.orders.find(x=>x.id===S.cancelId);if(!o)return '';const paid=o.state==='paywait';
@@ -802,7 +805,7 @@ a_color:()=>{const a=S.a,B=aBodies(),all=a.bsel.length===B.length,c=selCommon('c
  const pal=`${fm?'':`<div class="pal" role="group" aria-label="צבע לגושים שנבחרו">${uc.map(k=>`<button class="pc ${c===k?'on':''}" data-setcol="${k}" ${none?'disabled':''} aria-label="${CK[k][1]}" aria-pressed="${c===k}"><span style="background:${CK[k][2]}"></span></button>`).join('')}<button class="pc more" data-colopen="1" ${none?'disabled':''} aria-label="צבע אחר">+</button><span class="pal-t">${none?'קודם בוחרים גושים':c==='mix'?'כמה צבעים':CK[c]?CK[c][1]:''}</span></div>`}
  <div class="txr" role="group" aria-label="טקסטורה">${Object.entries(TX).map(([k,v])=>`<button class="tx ${t===k?'on':''}" data-btex="${k}" ${none?'disabled':''} aria-pressed="${t===k}">${v[0]}</button>`).join('')}</div>${rotHTMLt(q)}`;
  return {prog:[5,8],title:'צבע וטקסטורה',body,
- foot:`${B.length?pal:''}<button class="btn" data-go="a_date">המשך לבחירת מועד ←</button>`,
+ foot:`${outCols().length?`<div class="banner" role="alert" style="margin:0 0 10px">${outCols().map(k=>CK[k][1]).join(', ')}: חסר כרגע. בוחרים צבע אחר כדי להמשיך.</div>`:''}${B.length?pal:''}<button class="btn" data-go="a_date" ${outCols().length?'disabled':''}>המשך לבחירת מועד ←</button>`,
  side:['בוחרים, ואז צובעים','בוחרים גוש במודל, שכבה או צבע קיים, וצובעים בפלטה שבתחתית. עד 4 צבעים. העין מסתירה רק בתצוגה. הטקסטורות מוסיפות זמן הדפסה, שנגבה לפי שעה.','דרישה 9 · עדיפות 2. "יש מעט צבעים"']}},
 a_date:()=>({prog:[6,8],title:'מועד קבלה',body:aDateHTML(),foot:`<button class="btn" data-go="a_preview" ${S.a.day&&rInfo(S.a.day).ok?'':'disabled'}>המשך למגרש ההתערבות ←</button>`,
  side:['בוחרים מתי המודל אצלך, לא מתי מדפיסים','המערכת מחשבת לאחור: זמן הדפסה לפי המודל, יום לניקוי והרכבה, ובמשלוח עוד עד 2 ימי עסקים. ימים שלא מספיקים או שאחרי ההגשה לא ניתנים לבחירה.','דרישה 5 · עדיפות 1. פרסונה 2 ויתר כי לא היה תור פנוי']}),
@@ -1026,7 +1029,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-par
  if((ds.bgrp||ds.pickcol||ds.body!==undefined)&&S.scr==='a_color')S.a.fmode=false;
  if(ds.body!==undefined&&S.scr==='a_color'){pickBody(+ds.body,{add:e.shiftKey||matchMedia('(pointer:coarse)').matches,sub:(e.ctrlKey||e.metaKey)&&!e.shiftKey});return}
  if(ds.colopen){S.sheet='col';render();return}
- if(ds.setcol){const others=usedCols(S.a.bsel,true),lim=MAXC;if(!others.includes(ds.setcol)&&others.length>=lim){S.toast=`אפשר עד ${MAXC} צבעים בהדפסה אחת`;render();return}S.a.bsel.forEach(i=>{S.a.look[i]=Object.assign(lk(i),{c:ds.setcol})});S.sheet=null;render();return}
+ if(ds.setcol){if(CK[ds.setcol]&&CK[ds.setcol].out)return;const others=usedCols(S.a.bsel,true),lim=MAXC;if(!others.includes(ds.setcol)&&others.length>=lim){S.toast=`אפשר עד ${MAXC} צבעים בהדפסה אחת`;render();return}S.a.bsel.forEach(i=>{S.a.look[i]=Object.assign(lk(i),{c:ds.setcol})});S.sheet=null;render();return}
  if(ds.btex){setTex({t:ds.btex});return}
  if(ds.pickcol){const B=aBodies();S.a.bsel=B.filter(b=>lk(b.id).c===ds.pickcol).map(b=>b.id);S.a.bsrc='color';render();return}
  if(ds.eye!==undefined){const a=S.a,ids=aBodies().filter(b=>b.layerName===ds.eye).map(b=>b.id),hide=!ids.every(id=>a.hid[id]);setOff(ids,hide);return}
@@ -1114,7 +1117,7 @@ document.addEventListener('input',e=>{const z=e.target.dataset&&e.target.dataset
 document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.fz){render();return}if(e.target.id==='dl'&&e.target.value){S.deadline=e.target.value;S.a.day=S.b.day=S.p.day=null;render()}});
 document.addEventListener('input',e=>{if(e.target.id==='q'){const v=e.target.value.trim(),hit=SITES.find(s=>s.includes(v));if(v&&hit&&hit!==S.b.site){S.b.site=hit;const box=document.getElementById('sites');if(box)box.innerHTML=SITES.map(x=>`<button class="chip ${S.b.site===x?'on':''}" data-site="${x}">${x}</button>`).join('')}}});
 /* חיבור לקובץ live.js (האתר האמיתי). באב-טיפוס אין לו השפעה */
-window.MASSA_HOOK={pgHTML,STATIONS,MAPS,S,SC,TABOF,PR,CK,esc,fmt,fmtD,svg,leftTxt,daysLeft,add,TODAY,aLines,sum,aEst,cutPlan,aParts,aExtra,aBodies,isCarved,facesOf,reliefPrint,TX2,pBodies,pAn,offNames,lk,reviewRows,rInfo,usedCols,usedTex,aTotals,reliefOf,fzOf,mountLook,issues,fixedList,startFix,supReady,isSite,go,
+window.MASSA_HOOK={setSched:(h,l)=>{if(h>0)CAP=h;if(l>=0)LEAD=l},outCols,pgHTML,STATIONS,MAPS,S,SC,TABOF,PR,CK,esc,fmt,fmtD,svg,leftTxt,daysLeft,add,TODAY,aLines,sum,aEst,cutPlan,aParts,aExtra,aBodies,isCarved,facesOf,reliefPrint,TX2,pBodies,pAn,offNames,lk,reviewRows,rInfo,usedCols,usedTex,aTotals,reliefOf,fzOf,mountLook,issues,fixedList,startFix,supReady,isSite,go,
  get:n=>({shell,render,payA,aPayHTML})[n],
  set(n,f){if(n==='shell')shell=f;else if(n==='render')render=f;else if(n==='payA')payA=f;else if(n==='aPayHTML')aPayHTML=f}};
 render();
@@ -1138,7 +1141,7 @@ document.addEventListener('focusin',e=>{const r=e.target.closest&&e.target.close
 <script src="qr.js?v=1"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<script src="live.js?v=40"></script>
+<script src="live.js?v=41"></script>
 <script src="club.js?v=2"></script>
 <script src="desk.js?v=26"></script>
 <script src="sitegeo.js?v=5"></script>

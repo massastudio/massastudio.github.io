@@ -86,7 +86,14 @@ th{color:var(--muted);font-weight:600;font-size:13px}
 #toast.on{opacity:1}
 .hide{display:none!important}
 @media(max-width:1000px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.board{grid-template-columns:1fr}.top{gap:8px;padding:0 10px}.logo small{display:none}}
+@media(max-width:600px){.board{grid-template-columns:1fr}}
+.tabs button{flex:none}.tabs{scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 14px}.chips button{border:1px solid var(--line);background:#fff;border-radius:18px;padding:5px 14px;min-height:34px;font-size:14px}.chips button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}.chips span{opacity:.65;margin-inline-start:5px}
+.rt tbody tr[data-open],.rt tbody tr[data-person]{cursor:pointer}.rt tbody tr[data-open]:hover,.rt tbody tr[data-person]:hover{background:var(--soft)}.rt tbody tr:last-child td{border-bottom:0}.rt a{color:var(--ink);text-underline-offset:3px}.rt .nmb{background:none;border:0;padding:0;font-weight:600;text-align:start}.rt .ltr{direction:ltr;unicode-bidi:isolate}
+.po{display:none}@media(max-width:820px){.po{display:inline}}
+.ord{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 0;font-size:14px}.ord b{font-weight:600;display:block}.ord span{color:var(--muted)}
+@media(max-width:820px){.top{flex-wrap:wrap;height:auto;gap:0 10px;padding:8px 14px 0;justify-content:space-between}.tabs{order:3;flex:1 0 100%;margin:4px -14px 0;padding:0 6px;width:calc(100% + 28px)}.tabs button{padding:10px 12px}.me i{display:none}main{padding:16px 14px 40px}.bar .in{width:100%!important}
+ .rt thead{display:none}.rt tbody tr{display:flex;flex-wrap:wrap;gap:2px 14px;padding:12px 6px;border-bottom:1px solid var(--line)}.rt tbody tr:last-child{border-bottom:0}.rt td{border:0;padding:0}.rt td.w{flex:1 0 100%}.rt td.w0{display:none}.rt td.empty{flex:1;padding:24px 8px}}
 .now{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--soft)}.now h3{margin:0 0 4px;font-size:18px}.now p{margin:0;color:var(--muted)}.now .act{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
 .lnk{background:none;border:0;padding:0;color:var(--ink);text-decoration:underline;font-size:14px}
 .auto{margin:0 0 20px;padding:12px 16px;border-radius:14px;background:#E9F3EC;color:#1E4D31;font-size:14px}.auto b{display:block;font-size:15px;margin-bottom:2px}
@@ -137,14 +144,18 @@ function usedColors(o){ const b=(o.spec&&o.spec.bodies)||[]; const ids=[...new S
 /* ---------- data ---------- */
 async function load(){
   const [o,c,s,x] = await Promise.all([
-    sb.from('orders').select('*, student:profiles!orders_student_id_fkey(full_name,email,phone)').neq('status','cancelled').order('ready_date',{ascending:true,nullsFirst:false}),
+    sb.from('orders').select('*, student:profiles!orders_student_id_fkey(full_name,email,phone)').order('ready_date',{ascending:true,nullsFirst:false}),
     sb.from('colors').select('*').order('sort'),
     sb.from('settings').select('*'),
     sb.from('textures').select('*').order('sort')]);
   if(o.error){ toast('שגיאה בטעינת ההזמנות'); console.error(o.error) }
   S.orders = o.data||[]; S.colors = c.data||[]; S.textures = x.data||[]; S.settings = Object.fromEntries((s.data||[]).map(r=>[r.key,r.value]));
+  if(S.tab==='people') loadPeople();
   render();
 }
+/* כל מי שנרשם לאתר. נטען רק כשפותחים את העמוד */
+async function loadPeople(){ let L=[],i=0; for(;;){ const {data,error}=await sb.from('profiles').select('id,full_name,email,phone,role,purpose,points,deadline,created_at').order('created_at',{ascending:false}).range(i,i+999); if(error){ S.peopleErr=true; break } S.peopleErr=false; L=L.concat(data||[]); if((data||[]).length<1000) break; i+=1000 }
+  if(!S.peopleErr) S.people=L; if(S.tab==='people') render() }
 async function act(fn, args, okMsg){
   const {error} = await sb.rpc(fn, args);
   if(error){ toast('הפעולה לא בוצעה: '+error.message); return false }
@@ -225,6 +236,7 @@ function nowHTML(o){const st=o.status,fail=`<button class="lnk" data-failopen="1
   if(st==='ready')return box('מוכן לאיסוף','מסמנים כשהמודל נמסר לסטודנט.',m());
   if(st==='shipped')return box('בדרך לסטודנט','מסמנים כשהמשלוח הגיע.',m());
   if(st==='failed')return box('ממתינים לסטודנט',`הסטודנט קיבל הודעה על התקלה ועל מועד חדש (${fmtD(o.ready_date)}). ההזמנה תחזור לתור אחרי אישור.`);
+  if(st==='cancelled')return box('ההזמנה בוטלה',esc(o.cancel_note||'בוטלה על ידי הסטודנט.'));
   return box(ST[st]||'','אין מה לעשות.')}
 /* טופס ההצעה הסופית: הזמן והגרמים מהסלייסר. המחיר עצמו מחושב בשרת (staff_quote), כאן רק תצוגה מקדימה */
 function quotePreview(o,h,g,fx){const p=S.settings.pricing||{},sp=o.spec||{};let t=0;if(!(h>0&&g>0))return null;
@@ -243,15 +255,21 @@ function quoteForm(o,ok){const sp=o.spec||{},man=sp.fix==='team'&&sp.fix_manual;
 function shell(body){
   const dw=$('#drawer'), keep = dw&&dw.firstChild ? {id:S.shown, y:dw.scrollTop, more:!!($('#dmore')||{}).open, fail:$('#failf')&&!$('#failf').classList.contains('hide'), canc:$('#cancf')&&!$('#cancf').classList.contains('hide')&&($('#cancf').elements.r?$('#cancf').elements.r.checked:true), cancOpen:$('#cancf')&&!$('#cancf').classList.contains('hide'),
     f:[...dw.querySelectorAll('#qform [name],#iform [name],#failf [name],#cancf [name]:not([type=checkbox]),#snote')].filter(x=>x.value!==x.defaultValue).map(x=>[x.id?'#'+x.id:'#'+x.form.id+' [name='+x.name+']',x.value]), a:(x=>x&&dw.contains(x)?(x.id?'#'+x.id:x.name&&x.form?'#'+x.form.id+' [name='+x.name+']':''):'')(document.activeElement)} : null; S.shown=S.open;
+  const mk=x=>x.dataset.set?`main [data-set="${x.dataset.set}"]`:x.id?'#'+x.id:'', same=S.shownTab===S.tab, typed=same?[...document.querySelectorAll('main [data-set],main #invmail,main #invrole')].filter(x=>x.value!==(x.tagName==='SELECT'?'operator':x.defaultValue)).map(x=>[mk(x),x.value]):[],
+    af=same&&document.activeElement&&document.activeElement.matches('main input,main select')?[mk(document.activeElement),document.activeElement.selectionStart]:null, tx=($('.tabs')||{}).scrollLeft; S.shownTab=S.tab;
   const todo = S.orders.filter(o=>['quote','urgent','paywait','fix'].includes(o.status)).length;
   const admin = S.me.role==='admin';
-  const tabs = [['board','היום',todo],['desk','מסירה'],['all','כל ההזמנות'],['stock','מלאי צבעים'],...(admin?[['settings','מחירים והגדרות'],['team','צוות']]:[])];
+  const tabs = [['board','היום',todo],['desk','מסירה'],['all','כל ההזמנות'],['stock','מלאי צבעים'],...(admin?[['people','נרשמים'],['settings','מחירים והגדרות'],['team','צוות']]:[])];
   $('#app').innerHTML = `<header class="top"><div class="logo"><img src="img/mark-dark.svg?v=1" alt="" width="33" height="32" style="vertical-align:-9px;margin-inline-end:10px">מסה<small>ניהול</small></div>
    <nav class="tabs" aria-label="אזורי ניהול">${tabs.map(([k,t,n])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}" ${S.tab===k?'aria-current="page"':''}>${t}${n?`<span class="cnt">${n}</span>`:''}</button>`).join('')}</nav>
-   <div class="me">${esc(S.me.full_name||S.user.email)} · ${S.me.role==='admin'?'מנהלת':'נציג/ה'}<button data-out="1">יציאה</button></div></header>
+   <div class="me"><i style="font-style:normal">${esc(S.me.full_name||S.user.email)} · ${S.me.role==='admin'?'מנהלת':'נציג/ה'}</i><button data-out="1">יציאה</button></div></header>
    <main>${body}</main>
    <div class="scrim" data-close="1"></div><aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dtitle"></aside>`;
-  document.body.classList.toggle('open', !!S.open);
+  typed.forEach(([q,v])=>{const x=$(q); if(x){ x.value=v; if(x.id==='bitin') $('#bitprev').innerHTML=bitPrev(v) }});
+  if(af&&af[0]&&!S.open){const x=$(af[0]); if(x&&document.activeElement!==x){ x.focus(); try{ if(af[1]!=null) x.setSelectionRange(af[1],af[1]) }catch(_){} }}
+  if($('.tabs')){ if(tx!=null) $('.tabs').scrollLeft=tx; if(!same){ const b=$('.tabs .on'); b&&b.scrollIntoView({block:'nearest',inline:'nearest'}) } }
+  document.body.classList.toggle('open', !!(S.open||S.person));
+  if(S.person){ const el=$('#drawer'), y=S.shownP===S.person?S.pY||0:0; el.innerHTML=personHTML(); el.scrollTop=y; el.onscroll=()=>{S.pY=el.scrollTop}; S.shownP=S.person }
   if(S.open){ const el=$('#drawer'); el.innerHTML = drawerHTML(); const k=keep; if(k&&k.id===S.open){ k.f.forEach(([q,v])=>{const x=el.querySelector(q); if(x) x.value=v}); if(k.more&&$('#dmore')) $('#dmore').open=true; if(k.fail) $('#failf').classList.remove('hide'); const cf=$('#cancf'); if(k.cancOpen&&cf){ cf.classList.remove('hide'); if(cf.elements.r) cf.elements.r.checked=k.canc===true } el.scrollTop=k.y; const q=$('#qform'); if(q) q.dispatchEvent(new Event('input',{bubbles:true})); if(k.a){const x=el.querySelector(k.a); x&&x.focus()} } }
 }
 function cardHTML(o){
@@ -280,19 +298,43 @@ function boardView(){
     </section>`}).join('')}</div>`;
 }
 function deskView(){
-  const id = +S.q; const o = id ? S.orders.find(x=>x.id===id) : null;
+  const id = +S.q; const o = id ? S.orders.find(x=>x.id===id&&x.status!=='cancelled') : null;
   return `<div class="bar"><h1>מסירה</h1></div>
   <div class="panel" style="max-width:560px"><label class="field">מספר הזמנה<input class="in" id="deskq" inputmode="numeric" placeholder="למשל 1001" value="${esc(S.q)}" autofocus></label>
   ${S.q? (o? `<div class="blk">${cardHTML(o)}</div>` : `<div class="msg err">לא נמצאה הזמנה פעילה עם המספר הזה.</div>`) : `<p class="sub" style="margin:10px 0 0">מוכנות לאיסוף עכשיו: ${S.orders.filter(o=>o.status==='ready').map(o=>`<button class="tag blue" style="border:0" data-pick="${o.id}">#${o.id}</button>`).join(' ')||'אין'}</p>`}</div>`;
 }
+const OF=[['','הכול',()=>true],['act','פעילות',o=>!['delivered','cancelled'].includes(o.status)],['done','נמסרו',o=>o.status==='delivered'],['off','בוטלו',o=>o.status==='cancelled']];
+const chips=(A,cur,all)=>`<div class="chips" role="group" aria-label="סינון">${A.map(([k,t,f])=>`<button data-filt="${k}" aria-pressed="${(cur||'')===k}">${t}<span>${all.filter(f).length}</span></button>`).join('')}</div>`;
+const has=(q,...v)=>{q=q.trim().toLowerCase();const dg=q.replace(/[\s\-()]/g,'');return !q||v.some(x=>{x=String(x??'').toLowerCase();return x.includes(q)||/^\+?\d{3,}$/.test(dg)&&x.replace(/^\+972/,'0').includes(dg.replace(/^\+972/,'0'))})};
 function allView(){
-  const q = S.q.trim();
-  const list = S.orders.filter(o=>!q || String(o.id).includes(q) || (o.name||'').includes(q) || (o.student?.full_name||'').includes(q) || (o.student?.email||'').includes(q));
-  return `<div class="bar"><h1>כל ההזמנות</h1><span class="sp"></span><input class="in" id="allq" placeholder="חיפוש לפי מספר, שם או סטודנט" value="${esc(S.q)}" style="width:280px"></div>
-  <div class="panel" style="padding:4px 8px"><table><thead><tr><th>#</th><th>הזמנה</th><th>סטודנט</th><th>מצב</th><th>מועד</th><th>סכום</th></tr></thead><tbody>
-  ${list.map(o=>`<tr data-open="${o.id}" style="cursor:pointer"><td>${o.id}</td><td>${esc(o.name)}</td><td>${esc(o.student?.full_name||o.student?.email||'')}</td><td>${ST[o.status]}</td><td>${fmtD(o.ready_date)}</td><td>${o.price} ₪</td></tr>`).join('') || '<tr><td colspan="6" class="empty">אין הזמנות</td></tr>'}
+  const all=[...S.orders].sort((a,b)=>b.id-a.id), f=(OF.find(x=>x[0]===(S.filt||''))||OF[0])[2];
+  const list = all.filter(o=>f(o)&&has(S.q,o.id,o.name,o.student?.full_name,o.student?.email,o.student?.phone));
+  return `<div class="bar"><h1>כל ההזמנות</h1><span class="sp"></span><input class="in" id="allq" placeholder="חיפוש לפי מספר, שם או סטודנט" aria-label="חיפוש הזמנה" value="${esc(S.q)}" style="width:280px"></div>${chips(OF,S.filt,all)}
+  <div class="panel" style="padding:4px 8px"><table class="rt"><thead><tr><th>#</th><th>הזמנה</th><th>סטודנט</th><th>מצב</th><th>מועד</th><th>סכום</th></tr></thead><tbody>
+  ${list.map(o=>`<tr data-open="${o.id}"><td>${o.id}</td><td class="w"><button class="nmb">${esc(o.name)}</button></td><td>${esc(o.student?.full_name||o.student?.email||'')}</td><td>${o.status==='cancelled'?'<span class="tag">בוטלה</span>':ST[o.status]}</td><td>${fmtD(o.ready_date)}</td><td>${o.price} ₪</td></tr>`).join('') || `<tr><td colspan="6" class="empty">${S.q?'לא נמצאה הזמנה':'אין הזמנות'}</td></tr>`}
   </tbody></table></div>`;
 }
+/* ---------- נרשמים ---------- */
+const PURP={study:'לימודים',work:'עבודה',other:'אחר'};
+const fmtDay=s=>s?new Date(s).toLocaleDateString('he-IL',{day:'numeric',month:'numeric',year:'numeric'}):'—';
+const phoneTxt=p=>{const n=String(p||'').replace(/^\+972/,'0');return /^0\d{9}$/.test(n)?n.slice(0,3)+'-'+n.slice(3):n};
+const telA=p=>p?`<a class="ltr" href="tel:${esc(p)}">${esc(phoneTxt(p))}</a>`:'—', mailA=m=>m?`<a class="ltr" href="mailto:${esc(m)}">${esc(m)}</a>`:'—';
+const ordersOf=id=>S.orders.filter(o=>o.student_id===id).sort((a,b)=>b.id-a.id), halfReg=p=>!(p.full_name||'').trim()||!p.phone;
+const PF=[['','הכול',()=>true],['with','הזמינו',p=>ordersOf(p.id).length>0],['none','עוד לא הזמינו',p=>!ordersOf(p.id).length]];
+const ptag=p=>p.role!=='student'?' <span class="tag blue">צוות</span>':halfReg(p)?' <span class="tag org">ההרשמה לא הושלמה</span>':'';
+const peopleList=()=>{const f=(PF.find(x=>x[0]===(S.filt||''))||PF[0])[2];return (S.people||[]).filter(p=>f(p)&&has(S.q,p.full_name,p.email,p.phone))};
+function peopleView(){
+  const all=S.people, head=`<div class="bar"><h1>נרשמים</h1><span class="sp"></span>${all?`<input class="in" id="allq" placeholder="חיפוש לפי שם, טלפון או מייל" aria-label="חיפוש נרשמים" value="${esc(S.q)}" style="width:280px"><button class="btn sec" data-copymails="1">העתקת המיילים</button>`:''}</div>`;
+  if(!all) return head+`<div class="panel"><p class="empty">${S.peopleErr?'הרשימה לא נטענה. צריך לרענן את הדף.':'טוענים…'}</p></div>`;
+  const list=peopleList();
+  return head+chips(PF,S.filt,all)+`<div class="panel" style="padding:4px 8px"><table class="rt"><thead><tr><th>שם</th><th>טלפון</th><th>מייל</th><th>מטרה</th><th>תאריך הרשמה</th><th>הזמנות</th></tr></thead><tbody>
+  ${list.map(p=>{const n=ordersOf(p.id).length;return `<tr data-person="${p.id}"><td class="w"><button class="nmb">${esc((p.full_name||'').trim()||'ללא שם')}</button>${ptag(p)}</td><td>${telA(p.phone)}</td><td>${mailA(p.email)}</td><td class="${p.purpose?'':'w0'}">${PURP[p.purpose]||'—'}</td><td>${fmtDay(p.created_at)}</td><td class="${n?'':'w0'}">${n?`${n}<span class="po"> ${n>1?'הזמנות':'הזמנה'}</span>`:'—'}</td></tr>`}).join('')||`<tr><td colspan="6" class="empty">${S.q?'לא נמצאו נרשמים':'אין נרשמים'}</td></tr>`}
+  </tbody></table></div>`;
+}
+function personHTML(){const p=(S.people||[]).find(x=>x.id===S.person); if(!p) return ''; const L=ordersOf(p.id), m=String(p.phone||'').replace(/^\+972/,'0'), wa=/^05\d{8}$/.test(m)?'972'+m.slice(1):'';
+  return `<div class="dh"><div><h2 id="dtitle" style="font-size:20px;margin:0">${esc((p.full_name||'').trim()||'ללא שם')}${ptag(p)}</h2><div class="sub" style="margin-top:2px">הרשמה: ${fmtDay(p.created_at)}</div></div><button class="x" data-close="1" aria-label="סגירה">✕</button></div>
+  <div class="kv rt" style="font-size:15px;gap:8px 12px"><b>טלפון</b><span>${telA(p.phone)}${wa?` · <a href="https://wa.me/${wa}" target="_blank" rel="noopener">וואטסאפ</a>`:''}</span><b>מייל</b><span>${mailA(p.email)}</span><b>מטרה</b><span>${PURP[p.purpose]||'לא צוין'}</span><b>תאריך הגשה</b><span>${p.deadline?fmtD(p.deadline):'לא צוין'}</span><b>נקודות</b><span>${+p.points||0}</span></div>
+  <div class="blk"><h4>הזמנות${L.length?' · '+L.length:''}</h4>${L.map(o=>`<button class="ord" data-open="${o.id}"><span style="color:inherit"><b>${esc(o.name)}</b><span>#${o.id} · ${ST[o.status]}</span></span><span>${o.price} ₪</span></button>`).join('')||'<p class="sub">עוד אין הזמנות.</p>'}</div>`}
 function stockView(){
   const out = S.colors.filter(c=>!c.in_stock).length;
   return `<div class="bar"><h1>מלאי צבעים</h1><span class="sub">${out?`${out} ${out>1?'צבעים חסרים':'צבע חסר'}. הסטודנטים רואים ${out>1?'אותם':'אותו'} מעומעם ולא יכולים לבחור ${out>1?'בהם':'בו'}.`:'כל הצבעים במלאי. צבע שמסמנים כחסר נעלם מהבחירה של הסטודנטים.'}</span></div>
@@ -300,19 +342,16 @@ function stockView(){
     <div class="color ${c.in_stock?'':'out'}"><span class="sw" style="background:${c.hex}"></span><span class="nm">${esc(c.name)}<br><span class="sub">${esc(c.family)}</span></span>
     <button class="sw2" role="switch" aria-checked="${c.in_stock}" aria-label="${esc(c.name)} במלאי" data-stock="${c.id}"></button></div>`).join('')}</div></div>`;
 }
-const PRICE_F = [['open_fee','פתיחת הזמנה (₪) · בדיקה, הכנה, ניקוי והרכבה'],['per_gram','חומר, לגרם (₪)'],['per_hour','זמן מדפסת, לשעה (₪)'],['extra_color','צבע נוסף (₪)'],['ship_haifa','משלוח בחיפה (₪)'],['ship_other','משלוח מחוץ לחיפה (₪)'],['max_colors','מספר צבעים מרבי בהדפסה']];
-const SCHED_F = [['hours_per_day','שעות הדפסה ביום'],['lead_days','ימים מינימליים עד מסירה רגילה'],['ship_days','ימי עסקים למשלוח'],['keep_days','ימים לשמירת הזמנה לאיסוף']];
+const PRICE_F = [['open_fee','פתיחת הזמנה (₪) · בדיקה, הכנה, ניקוי והרכבה'],['per_gram','חומר, לגרם (₪)'],['per_hour','זמן מדפסת, לשעה (₪)'],['extra_color','צבע נוסף (₪)'],['ship_haifa','משלוח בחיפה (₪)'],['ship_other','משלוח מחוץ לחיפה (₪)']];
+const SCHED_F = [['hours_per_day','שעות הדפסה ביום'],['lead_days','פחות מכמה ימים נחשב דחוף']];
 function settingsView(){
-  const p=S.settings.pricing||{}, s=S.settings.schedule||{}, k=S.settings.pickup||{}, b=S.settings.bit||{};
+  const p=S.settings.pricing||{}, s=S.settings.schedule||{}, b=S.settings.bit||{};
   const f=(grp,arr,v)=>arr.map(([key,l])=>`<label class="field">${l}<input class="in" type="number" step="any" min="0" data-set="${grp}.${key}" value="${v[key]??''}"></label>`).join('');
   return `<div class="bar"><h1>מחירים והגדרות</h1><span class="sp"></span><button class="btn" data-savesettings="1">שמירה</button></div>
   <div class="panel"><h2>מחירים</h2><div class="grid2">${f('pricing',PRICE_F,p)}</div></div>
   <div class="panel"><h2>טקסטורות</h2><p class="sub" style="margin-top:0">טקסטורות לא מחויבות בנפרד: זמן ההדפסה הנוסף שלהן נכנס לחיוב לפי שעה.</p></div>
   <div class="panel"><h2>זמנים</h2><div class="grid2">${f('schedule',SCHED_F,s)}</div></div>
-  <div class="panel"><h2>איסוף</h2><div class="grid2">
-   <label class="field">מקום האיסוף<input class="in" data-set="pickup.text" value="${esc(k.text)}"></label>
-   <label class="field">ימים<input class="in" data-set="pickup.days" value="${esc(k.days)}"></label>
-   <label class="field">שעות<input class="in" data-set="pickup.hours" value="${esc(k.hours)}"></label></div></div>
+  <div class="panel"><h2>קבוע באתר</h2><p class="sub" style="margin:0;font-size:14px">איסוף בבניין סגו, חוות המחשבים, קומה 2, א׳–ו׳ בין 10:00 ל-18:00. שמירה 14 יום. משלוח עד 2 ימי עסקים. עד 4 צבעים במודל.<br>הפרטים האלה כתובים באתר ובמיילים, ואי אפשר לשנות אותם מכאן.</p></div>
   <div class="panel"><h2>תשלום בביט</h2>${bitLinkState(b.link)}
    <ol style="margin:0 0 14px;padding-inline-start:20px;line-height:1.7"><li>פותחים את ביט בטלפון ולוחצים "עוד".</li><li>בוחרים "קוד ה-QR הקבוע שלי לקבלת כסף".</li><li>לוחצים על תמונת הקוד עצמה. הקישור מועתק, בלי הודעה.</li><li>מדביקים כאן ושומרים.</li></ol>
    <label class="field">הקישור מביט<input class="in" id="bitin" dir="ltr" data-set="bit.link" value="${esc(b.link||'')}" placeholder="https://…bitpay.co.il/…" autocomplete="off"></label><div id="bitprev">${bitPrev(b.link)}</div><button class="btn" data-savesettings="1" style="margin-top:14px">שמירת הקישור</button></div>`;
@@ -376,21 +415,21 @@ function drawerHTML(){
   <div class="blk"><h4>חיוב</h4><table><tbody>${(o.lines||[]).map(l=>`<tr><td>${esc(l[0])}</td><td style="text-align:end;white-space:nowrap">${l[2]==='tbd'?'ייקבע':l[2]==='quote'?'הצעת מחיר':l[1]+' ₪'}</td></tr>`).join('')}
    <tr><th>סה״כ</th><th style="text-align:end">${o.price} ₪</th></tr></tbody></table>
    ${o.paid_at?`<p class="sub">הסטודנט דיווח על תשלום ב-${fmtT(o.paid_at)}</p>`:''}</div>
-  <div class="blk"><h4>הערה פנימית</h4><textarea class="in" id="snote" rows="2" style="width:100%" placeholder="רק הצוות רואה">${esc(o.staff_note||'')}</textarea><button class="btn sec sm" data-savenote="${o.id}" style="margin-top:6px">שמירת הערה</button></div>
+  <div class="blk"><h4>הערה פנימית</h4><textarea class="in" id="snote" rows="2" style="width:100%" placeholder="רק הצוות רואה">${esc(S.note||'')}</textarea><button class="btn sec sm" data-savenote="${o.id}" style="margin-top:6px">שמירת הערה</button></div>
   ${o.product_rating||o.app_rating?`<div class="blk"><h4>משוב</h4><div class="kv">${o.product_rating?`<b>המודל</b><span>${'★'.repeat(o.product_rating)}</span>`:''}${o.app_rating?`<b>השירות</b><span>${'★'.repeat(o.app_rating)}</span>`:''}${o.app_feedback?`<b>הערה</b><span>${esc(o.app_feedback)}</span>`:''}</div></div>`:''}
   <div class="blk"><h4>היסטוריה</h4>${S.events.map(e=>`<div class="ev">${fmtT(e.at)} · ${esc(e.kind==='status'?e.note.replace(/\w+/g,w=>ST[w]||w):e.kind==='created'?'ההזמנה נוצרה'+(e.note?' · '+e.note:''):e.note||e.kind)}</div>`).join('')||'<p class="sub">—</p>'}</div></details>`;
 }
 async function openOrder(id){
   if(S.open!==id) S.step=S.inf=null; S.open = id;
-  const {data} = await sb.from('order_events').select('*').eq('order_id', id).order('at',{ascending:false});
-  S.events = data||[]; render();
+  S.person=null; const [{data},{data:nt}] = await Promise.all([sb.from('order_events').select('*').eq('order_id', id).order('at',{ascending:false}),sb.from('order_notes').select('note').eq('order_id', id).maybeSingle()]);
+  if(S.open!==id) return; S.events = data||[]; S.note=nt?nt.note:''; render();
   setTimeout(()=>{const x=$('#drawer .x'); x&&document.activeElement===document.body&&x.focus()},0);
 }
 async function render(){
   if(!S.user) return loginView();
   if(!S.me || !['admin','operator'].includes(S.me.role)) return noAccess();
-  const v = {board:boardView,desk:deskView,all:allView,stock:stockView,settings:settingsView}[S.tab];
-  shell(v ? v() : await teamView());
+  const v = {board:boardView,desk:deskView,all:allView,people:peopleView,stock:stockView,settings:settingsView}[S.tab], my=S.rn=(S.rn||0)+1, html=v ? v() : await teamView();
+  if(my===S.rn) shell(html);
 }
 
 /* ---------- sign-in ---------- */
@@ -453,13 +492,17 @@ async function saveInf(v,b){ const o=S.orders.find(x=>x.id===S.open); if(!o) ret
   const {error}=await sb.from('orders').update({prep_checks:ch}).eq('id',o.id); if(error){ if(b) b.disabled=false; return toast('לא נשמר') } o.prep_checks=ch; S.inf=null; toast(v?'המילוי עודכן':'חזרנו להמלצה של האתר'); render() }
 document.addEventListener('submit', e=>{ if(e.target.id!=='iform') return; e.preventDefault(); const f=e.target, n=Math.round(+f.elements.i.value); if(!(n>=0&&n<=100)) return; saveInf({pattern:f.elements.p.value,density:n,at:new Date().toISOString(),by:S.user.id},f.querySelector('[type=submit]')) });
 document.addEventListener('click', async e=>{
-  const t = e.target.closest('button,[data-open],[data-close]'); if(!t) return;
+  if(e.target.closest('a')) return;
+  let t = e.target.closest('button,[data-open],[data-person],[data-close]'); if(t&&t.classList.contains('nmb')) t=t.closest('tr'); if(!t) return;
   const d = t.dataset;
-  if(d.tab){ S.tab=d.tab; S.q=''; S.open=null; return render() }
+  if(d.tab){ S.tab=d.tab; S.q=S.filt=''; S.open=S.person=null; if(d.tab==='people') loadPeople(); return render() }
+  if(d.filt!==undefined){ S.filt=d.filt; return render() }
+  if(d.person){ S.person=d.person; S.pY=0; render(); const x=$('#drawer .x'); x&&x.focus(); return }
+  if(d.copymails){ const m=[...new Set(peopleList().map(p=>p.email).filter(Boolean))]; if(!m.length) return toast('אין מיילים להעתקה'); try{ await navigator.clipboard.writeText(m.join(', ')); toast(`${m.length>1?m.length+' מיילים הועתקו':'מייל אחד הועתק'}. מדביקים בשדה Bcc, כדי שלא יראו זה את זה`) }catch(_){ toast('ההעתקה לא הצליחה') } return }
   if(d.relogin){ return loginView() }
   if(d.out){ await sb.auth.signOut(); S.user=null; S.me=null; return render() }
   if(d.main){ e.stopPropagation(); const o=S.orders.find(x=>x.id===+d.main); const a=o&&mainAction(o); if(a){ t.disabled=true; await a[1]() } return }
-  if(d.close){ S.open=null; return render() }
+  if(d.close){ S.open=S.person=null; return render() }
   if(d.open){ return openOrder(+d.open) }
   if(d.pick){ S.q=d.pick; return render() }
   if(d.cancopen!==undefined){ const f=$('#cancf'); f.classList.toggle('hide', d.cancopen==='0'); if(d.cancopen!=='0'){ f.elements.w.focus(); f.scrollIntoView({block:'nearest'}) } return }
@@ -474,29 +517,30 @@ document.addEventListener('click', async e=>{
     if(/\.gz$/.test(o.file_path)){ toast('מורידים את הקובץ…'); const {data,error}=await sb.storage.from('models').download(o.file_path); if(error) return toast('הקובץ לא נמצא');
       const raw=fflate.gunzipSync(new Uint8Array(await data.arrayBuffer())); const u=URL.createObjectURL(new Blob([raw])); const a=document.createElement('a'); a.href=u; a.download=o.file_name||('order-'+o.id); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); return }
     const {data,error}=await sb.storage.from('models').createSignedUrl(o.file_path, 600, {download:o.file_name||true}); if(error) return toast('הקובץ לא נמצא'); location.href=data.signedUrl; return }
-  if(d.savenote){ const {error}=await sb.from('orders').update({staff_note:$('#snote').value}).eq('id',+d.savenote); toast(error?'לא נשמר':'ההערה נשמרה'); if(!error){ const o=S.orders.find(x=>x.id===+d.savenote); o.staff_note=$('#snote').value } return }
+  if(d.savenote){ const v=$('#snote').value.trim(), {error}=await sb.from('order_notes').upsert({order_id:+d.savenote,note:v,updated_by:S.user.id,updated_at:new Date().toISOString()}); toast(error?'לא נשמר':'ההערה נשמרה'); if(!error){ S.note=v; $('#snote').defaultValue=v } return }
   if(d.stock){ const c=S.colors.find(x=>x.id===d.stock); const v=!c.in_stock; const {error}=await sb.from('colors').update({in_stock:v}).eq('id',c.id); if(error) return toast('לא נשמר'); c.in_stock=v; toast(`${c.name}: ${v?'במלאי':'חסר במלאי'}`); return render() }
   if(d.savesettings){
     const groups={}; document.querySelectorAll('[data-set]').forEach(i=>{const [g,k]=i.dataset.set.split('.'); groups[g]=groups[g]||{...(S.settings[g]||{})}; groups[g][k]= i.type==='number' ? (i.value===''?null:+i.value) : (i.value.trim()||null)});
     if(groups.bit){ const v=groups.bit.link, l=massaBitLink(v); if(v&&!l){ $('#bitin').focus(); return toast('הקישור לביט לא תקין, ולכן לא נשמר') } groups.bit.link=l||null }
     const rows = Object.entries(groups).map(([key,value])=>({key,value,updated_at:new Date().toISOString()}));
-    const {error}=await sb.from('settings').upsert(rows); toast(error?'לא נשמר: '+error.message:'ההגדרות נשמרו. הסטודנטים יראו אותן מיד'); if(!error) load(); return }
+    const {error}=await sb.from('settings').upsert(rows); toast(error?'לא נשמר: '+error.message:'ההגדרות נשמרו. סטודנטים יראו אותן בכניסה הבאה לאתר'); if(!error) load(); return }
   if(d.invite){ const em=$('#invmail').value.trim().toLowerCase(); if(!/^\S+@\S+\.\S+$/.test(em)) return toast('מייל לא תקין');
     const role=$('#invrole').value;
     const {data:ex}=await sb.from('profiles').select('id').ilike('email',em).maybeSingle();
     const r = ex ? await sb.from('profiles').update({role}).eq('id',ex.id) : await sb.from('staff_invites').upsert({email:em,role});
+    if(!r.error) $('#invmail').value='';
     toast(r.error?'לא נשמר: '+r.error.message:ex?'ההרשאה עודכנה':'נוסף. ההרשאה תינתן בכניסה הראשונה'); return render() }
   if(d.uninvite){ await sb.from('staff_invites').delete().eq('email',d.uninvite); toast('ההזמנה בוטלה'); return render() }
   if(d.role){ const {error}=await sb.from('profiles').update({role:d.to}).eq('id',d.role); toast(error?'לא נשמר':'עודכן'); return render() }
 });
 document.addEventListener('keydown', e=>{
-  if(e.key==='Escape' && S.open){ S.open=null; render() }
+  if(e.key==='Escape' && (S.open||S.person)){ S.open=S.person=null; render() }
   if((e.key==='Enter'||e.key===' ') && e.target.matches('.card[data-open]')){ e.preventDefault(); openOrder(+e.target.dataset.open) }
 });
 document.addEventListener('input', e=>{
   if(e.target.closest&&e.target.closest('#qform')){ const f=e.target.closest('#qform'), o=S.orders.find(x=>x.id===+f.dataset.oid), v=o&&quotePreview(o,+f.h.value,+f.g.value,f.f?+f.f.value:0), el=$('#qprev'); if(el) el.innerHTML=v==null?(o.est_price?`הסטודנט ראה הערכה של ${o.est_price} ₪`:'ממלאים זמן ומשקל, והמחיר מחושב כאן'):`מחיר סופי: <b>${v} ₪</b>${o.est_price?` · הסטודנט ראה הערכה של ${o.est_price} ₪ (${v>=o.est_price?'+':''}${v-o.est_price} ₪)`:''}` }
   if(e.target.id==='deskq'){ S.q=e.target.value.replace(/\D/g,''); const pos=e.target.selectionStart; render(); const i=$('#deskq'); if(i){i.focus();i.setSelectionRange(pos,pos)} }
-  if(e.target.id==='allq'){ S.q=e.target.value; render(); const i=$('#allq'); if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)} }
+  if(e.target.id==='allq'){ S.q=e.target.value; render() }
   if(e.target.dataset.prog){ $('#pv').textContent=e.target.value+'%' }
 });
 document.addEventListener('change', async e=>{

@@ -41,7 +41,11 @@ async function loadOrders(){const {data,error}=await sb.from('orders').select('*
  if(S.track&&S.track.id){const o=S.orders.find(x=>x.id===S.track.id);if(o)syncTrack(o)}}
 /* קישור הביט של הסטודיו, מההגדרות במערכת הניהול */
 async function loadBit(){const {data,error}=await sb.from('settings').select('key,value').eq('key','bit').maybeSingle();S.bitErr=!!error;if(error){if(S.scr==='a_bit')render();return}S.bitLink=massaBitLink(data&&data.value&&data.value.link);S.bitReady=true;if(S.scr==='a_bit')render()}
-async function loadPricing(){loadBit();const {data}=await sb.from('settings').select('key,value').eq('key','pricing').maybeSingle();const p=data&&data.value;if(!p)return;
+/* המלאי והזמנים נקבעים במערכת הניהול */
+async function loadStock(){const [c,cd,s]=await Promise.all([sb.from('colors').select('id,in_stock'),sb.from('closed_days').select('day'),sb.from('settings').select('key,value').eq('key','schedule').maybeSingle()]);
+ window.MASSA_CLOSED=new Set((cd&&cd.data||[]).map(x=>x.day));(c&&c.data||[]).forEach(x=>{if(CK[x.id])CK[x.id].out=x.in_stock===false});const v=s&&s.data&&s.data.value;if(v&&H.setSched)H.setSched(+v.hours_per_day,v.lead_days==null?-1:+v.lead_days);if(S.scr==='a_color'||S.scr==='a_date')render()}
+window.__massaStock=loadStock;
+async function loadPricing(){loadBit();loadStock().catch(()=>{});const {data}=await sb.from('settings').select('key,value').eq('key','pricing').maybeSingle();const p=data&&data.value;if(!p)return;
  if(p.open_fee!=null)PR.open=+p.open_fee;if(p.per_gram!=null)PR.gram=+p.per_gram;if(p.per_hour!=null)PR.hour=+p.per_hour;if(p.extra_color!=null)PR.color=+p.extra_color;
  if(p.ship_haifa!=null)PR.ship.haifa=+p.ship_haifa;if(p.ship_other!=null)PR.ship.other=+p.ship_other}
 function subscribe(){if(L.chan)sb.removeChannel(L.chan);
@@ -211,6 +215,7 @@ async function buildPrint3mf(){const a=S.a;if(!a.model)return null;const B=H.pBo
  return await new Promise((res,rej)=>fflate.zip(files,{level:6},(e,out)=>e?rej(e):res(out)))}
 H.set('payA',async function(){const a=S.a,l=aLines(),tot=sum(l),urg=a.day&&rInfo(a.day).urgent;
  if(L.busy)return;
+ if(H.outCols&&H.outCols().length){S.toast='צבע שבחרת חסר כרגע. בוחרים צבע אחר';S.scr='a_color';render();return}
  if(!a.src){S.toast='לא נמצא קובץ. צריך להעלות אותו שוב';render();return}
  if(a.recv==='ship'&&!(a.shipAddr||'').trim()){S.toast='צריך לכתוב כתובת למשלוח';render();const i=document.getElementById('shipaddr');if(i)i.focus();return}
  try{
