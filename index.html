@@ -247,7 +247,7 @@ textarea{width:100%;font:inherit;border:1.5px solid #1F1C1A;border-radius:10px;p
 </div>
 <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="engine.js?v=45"></script>
+<script src="engine.js?v=46"></script>
 <script src="relief.js?v=11"></script>
 <script src="app3d.js?v=55"></script>
 <script>
@@ -511,7 +511,7 @@ function shTools(k){const sh=S.a[k]||{pts:[],closed:false},n=sh.pts.length,sel=S
  <div class="ptb"><button data-shu="${k}" ${shH(k).length?'':'disabled'}>ביטול</button><button data-shd="${k}" ${sel?'':'disabled'}>מחיקת נקודה</button><button data-shr="${k}" ${n?'':'disabled'}>התחלה מחדש</button>${!sh.closed&&n>=3?`<button class="on" data-shc="${k}">סגירת הצורה</button>`:''}</div>
  <label class="ptl"><input type="checkbox" data-shs="1" ${S.a.noSnap?'':'checked'}> הצמדה לפינות המודל</label>${fine&&n?'<p class="sub" style="font-size:12px;margin:4px 0 0">Shift לקו ישר · Delete למחיקה · Ctrl+Z לביטול</p>':''}`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-shu],[data-shd],[data-shr],[data-shc]');if(!b)return;e.stopPropagation();const d=b.dataset,k=d.shu||d.shd||d.shr||d.shc,sh=S.a[k];if(d.shu)shUndo(k);else if(d.shd)shDel(k);else if(d.shr){shSet(k,{pts:[],closed:false},null,{pts:sh.pts,closed:sh.closed})}else if(sh&&sh.pts.length>=3)shSet(k,{pts:sh.pts,closed:true},null,{pts:sh.pts,closed:false})},true);
-document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.shs){S.a.noSnap=!e.target.checked;render()}});
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.cropopen){S.a.cropOpen=!e.target.checked;render();return}if(e.target.dataset&&e.target.dataset.shs){S.a.noSnap=!e.target.checked;render()}});
 document.addEventListener('keydown',e=>{if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)&&e.target.type!=='checkbox')return;const k=S.scr==='a_preview'&&S.a.plotMode==='extract'&&(S.a.pmode2||'poly')==='poly'?'shape':S.scr==='a_scale'&&S.a.cropUI&&S.a.cmode==='poly'?'cshape':null;if(!k)return;
  if((e.ctrlKey||e.metaKey)&&e.code==='KeyZ'){e.preventDefault();shUndo(k)}else if(e.key==='Delete'||e.key==='Backspace'){if(S.a.ptSel!==null&&S.a.ptSel!==undefined){e.preventDefault();shDel(k)}}else if(e.key==='Escape'&&S.a.ptSel!==null&&S.a.ptSel!==undefined){e.stopPropagation();S.a.ptSel=null;render()}},true);
 function plotScreen(){const a=S.a,ex=a.plotMode==='extract',ri=rectInfo(),xt=aExtra(),e=aEst(),base=e?cutPlan(a,a.scale).parts:aParts().length;
@@ -665,11 +665,11 @@ function checkReal(){const a=S.a,sd=['בדיקה אמיתית של הקובץ','
  const ds=(a.delStack||[]).length;
  const clean=a.clean?cleanBarHTML():`<div class="chk-more"><button class="lnk" data-clean="1">מחיקת פרט מהמודל</button>${ds?`<span class="sub">${ds>1?'נמחקו '+ds+' פרטים':'נמחק פרט אחד'} · <button class="lnk" data-cleanundo="1">ביטול</button></span>`:''}</div>`;
  const pr=fixed?'תיקון שלנו בתוספת תשלום. המחיר יישלח לאישור מראש.':'התיקון האוטומטי כלול במחיר.';
- const body=`<div class="pv" id="pv"></div>
+ const body=`<div class="pv" id="pv"></div>${a.clean?clean:''}
  ${ok?'<div class="chk-ok">✓ הקובץ מוכן להדפסה</div>':''}${a.fixed||a.floatRemoved?`<div class="chk-fx"><b>מה תיקנו</b>${fixedList(true).concat(a.floatRemoved?[a.floatRemoved>1?`הסרנו ${fmtN(a.floatRemoved)} חלקים מרחפים`:'הסרנו חלק מרחף אחד']:[]).map(x=>`<span>${x}</span>`).join('')}${a.fixed?`<span><button class="lnk" data-cmp="1" aria-pressed="${!!a.cmp}">${a.cmp?'חזרה למודל המתוקן':'הצגה לפני התיקון'}</button> · <button class="lnk" data-fix="undoauto">ביטול התיקון</button></span>`:''}</div>`:''}${ok?'':`<p class="chk-sum">${fixed?a.fixSlow?'הקובץ מורכב מדי לתיקון אוטומטי, ולכן נתקן אותו בשבילך':'נתקן את זה בשבילך':M.length>1?`יש ${M.length} דברים לטפל בהם לפני ההדפסה`:'יש דבר אחד לטפל בו לפני ההדפסה'}</p>${M.map(card).join('')}
  ${fixed?`<p class="chk-pr">${pr} <button class="lnk" data-fix="undo">ביטול התיקון</button></p>`:`<div class="chk-act"><button class="chk-team" data-fix="team">תקנו בשבילי</button><button class="lnk" data-fix="self">אתקן בקובץ ואעלה שוב</button></div><p class="chk-pr">${pr}</p>`}`}
  ${A.length&&ok?`<div class="chk-auto">${A.map(x=>`<button class="chk-a" data-focus="${x.k}" aria-pressed="${a.focus===x.k}"><b>${x.t}</b><span>${x.d}</span>${x.k==='sup'?`<i>${a.focus===x.k?'הסתרה':'הצגה במודל'}</i>`:''}</button>`).join('')}</div>`:''}
- ${clean}`;
+ ${a.clean?'':clean}`;
  return {prog:[3,8],title:'בדיקת הקובץ',body,foot:`<button class="btn" data-go="a_color" ${ok||fixed?'':'disabled'}>המשך לצבע וטקסטורה ←</button>`,side:sd}}
 function cutPlan(a,sc){const e=MASSAEngine.estimate(a===S.a?pAn():a.an,sc,a.mat),B=240,n=e.size.map(v=>Math.max(1,Math.ceil(v/B-.002)));let ax=n.slice(),note='';const k={x:0,y:1,z:2}[a.cut];
  if(k!==undefined){if(n.every(v=>v===1))note='המודל נכנס בחלק אחד, אין צורך בחיתוך';else if(n.some((v,i)=>i!==k&&v>1))note='בכיוון הזה החלקים לא נכנסים למדפסת, ולכן החלוקה נשארת אוטומטית';else{ax=[1,1,1];ax[k]=n[k]}}
@@ -679,11 +679,14 @@ function cutSeg(a,ax){const bb=(a===S.a?pAn():a.an).bb,out=[];if(ax[0]*ax[1]*ax[
 
 /* print boundary: print only part of the model (a leftover far away, or just the area of the project) */
 const lenTxt=mm=>mm>=1000?`${fmtN(Math.round(mm/1000))} מ׳`:`${fmtN(Math.round(mm/10))} ס״מ`;
-function cropApply(pts){const a=S.a;if(!pts){a.model=a.model0;a.crop=null}else{const m=MASSAEngine.crop(a.model0,pts);if(!a.sel.some(i=>m.layers[i]&&m.layers[i].tris.length)){S.toast='אין חלק מהמודל בתוך הגבולות שסומנו';return false}a.cropK=(a.cropK||0)+1;m.cropK=a.cropK;a.model=m;a.crop={pts}}
- a.an=null;a.checked=false;a.shown=false;a.anErr=false;a.fix=null;a.cropUI=false;return true}
+/* החיתוך נסגר לפי קנה המידה והשכבות שנבחרו. אם הם השתנו, חותכים שוב */
+const cropOpt=a=>({scale:a.scale,sel:a.sel,open:!!a.cropOpen}),cropKey=a=>[a.sel.join(','),a.model&&a.model.cut&&a.model.cut.walls?a.scale:'',a.cropOpen?1:0].join('|');
+function cropSync(){const a=S.a;if(!a.crop||!a.model0||a.fixing||a.cropUI||a.crop.key===undefined||a.crop.key===cropKey(a))return;rebuildModel()}
+function cropApply(pts){const a=S.a;if(!pts){a.model=a.model0;a.crop=null}else{const m=MASSAEngine.crop(a.model0,pts,cropOpt(a));if(!a.sel.some(i=>m.layers[i]&&m.layers[i].tris.length)){S.toast='אין חלק מהמודל בתוך הגבולות שסומנו';return false}a.cropK=(a.cropK||0)+1;m.cropK=a.cropK;a.model=m;a.crop={pts,key:cropKey(a)}}
+ a.refix=!!a.fixed||a.refix;a.fixed=null;a.cmp=false;a.csel=[];a.an=null;a.float=null;a.bkey=null;a.checked=false;a.shown=false;a.anErr=false;a.fix=null;a.cropUI=false;return true}
 function cleanBarHTML(hint){const a=S.a,cn=(a.csel||[]).length,ds=(a.delStack||[]).length;a.cleanBy='piece';
  return `<div class="cleanbar" role="group" aria-label="מחיקת פרטים"><div class="sub" style="margin:0 0 10px">${cn?(cn>1?`נבחרו ${fmtN(cn)} פרטים, מסומנים בכחול.`:'נבחר פרט אחד, מסומן בכחול.')+' לחיצה נוספת מבטלת.':(hint||'לוחצים על פרט במודל כדי לבחור אותו.')}</div>
-  <div class="cb-row"><button class="cb-del" data-cleandel="1" ${cn?'':'disabled'}>מחיקה</button>${ds?'<button class="lnk" data-cleanundo="1">ביטול</button>':''}<button class="cb-done" data-clean="0">סיום</button></div></div>`}
+  <div class="cb-row"><button class="cb-del" data-cleandel="1" ${cn?'':'disabled'}>מחיקה</button><button class="cb-done" data-clean="0">סיום</button></div></div>`}
 function cropHTML(){const a=S.a,f=MASSAEngine.UNIT_MM[a.model0.units]||1;if(a.cl===undefined)a.cl=MASSAEngine.mainCluster(a.model0,a.sel);
  if(a.cropUI){const cm=a.cmode||'rect',sh=a.cshape||{pts:[],closed:false},ok=cm==='rect'?!!a.crect:sh.closed;
   return `<div class="lbl">גבולות ההדפסה</div><div class="pv" id="pvc" style="height:300px"></div>
@@ -696,7 +699,7 @@ function cropHTML(){const a=S.a,f=MASSAEngine.UNIT_MM[a.model0.units]||1;if(a.cl
  if(a.clean)return cleanBarHTML('החלק הרחוק מוצג במסגרת כתומה. לוחצים עליו כדי לבחור אותו. הגלגלת מקרבת, וגרירה בלחצן ימני מסובבת.');
  if(!a.crop&&a.cl)h+=`<div class="banner" role="status">חלק קטן מהמודל נמצא כ-${lenTxt(a.cl.far*f)} משאר המודל, ולכן הוא נמדד גדול כל כך. <button class="lnk" data-cropauto="1">להסיר אותו</button> · <button class="lnk" data-cleanfar="1">לבחור ולמחוק בעצמי</button></div>`;
  if(a.crop&&a.cropAuto)h+=`<div class="banner ok" role="status">החלק הרחוק הוסר, ומודפס רק המודל עצמו. <button class="lnk" data-cropoff="1">ביטול</button></div>`;
- else h+=a.crop?`<div class="lbl">גבולות ההדפסה</div><div class="sub" style="margin:0 0 6px">מודפס רק האזור שסומן</div><div class="row2" style="margin-bottom:8px"><button class="btn sec sm" data-cropui="1">שינוי הגבולות</button><button class="btn sec sm" data-cropoff="1">חזרה לכל המודל</button></div>`
+ else h+=a.crop?`<div class="lbl">גבולות ההדפסה</div><div class="sub" style="margin:0 0 6px">מודפס רק האזור שסומן</div><div class="row2" style="margin-bottom:8px"><button class="btn sec sm" data-cropui="1">שינוי הגבולות</button><button class="btn sec sm" data-cropoff="1">חזרה לכל המודל</button></div>${a.cropOpen||a.model.cut&&a.model.cut.walls?`<label class="ptl" style="margin:0 0 8px"><input type="checkbox" data-cropopen="1" ${a.cropOpen?'':'checked'}> קיר סוגר בצדי החיתוך</label>`:''}`
   :`<button class="lnk" data-cropui="1" style="padding:6px 0">להדפיס רק חלק מהמודל? סימון גבולות</button>`;
  return h}
 const NAVH=()=>matchMedia('(pointer:fine)').matches?'גרירה או לחצן ימני: סיבוב · Shift + לחצן ימני: הזזה · גלגלת: הגדלה':'אצבע אחת: סיבוב · שתי אצבעות: הזזה והגדלה';
@@ -895,7 +898,7 @@ function render(){if(S.a.fixed&&(S.a.fixed.to!==S.a.model||S.a.fixed.scale!==S.a
  const sd=sc.side||['','',''];document.getElementById('side').innerHTML=`<span class="tag">${S.scr.startsWith('a_')?'תהליך א׳ · העלאת קובץ':S.scr.startsWith('b_')?'תהליך ב׳ · ספריית אתרים':S.scr.startsWith('p_')?'הזמנה שנייה · מגרש שמור':'מסך'}</span><h3>${sd[0]}</h3><p>${sd[1]}</p><p class="req">${sd[2]}</p>`;
  clearInterval(S.timer);
  const chk=(o,next)=>{let w=8;S.timer=setInterval(()=>{w+=23;const m=document.getElementById('cm');if(m)m.style.width=Math.min(w,100)+'%';if(w>=100){clearInterval(S.timer);o.checked=true;render()}},330)};
- if((S.scr==='a_scale'||S.scr==='a_check')&&S.a.model&&!S.a.an&&!S.a.anErr)runAnalysis();
+ if((S.scr==='a_scale'||S.scr==='a_check')&&S.a.model){cropSync();if(!S.a.an&&!S.a.anErr)runAnalysis()}
  if(['a_check','a_color','a_date','a_preview','a_pay'].includes(S.scr)&&S.a.model&&S.a.an&&!S.a.fixing&&!S.a.anRun&&!supNow())supReady();
  if(S.scr==='a_check'&&!S.a.model&&!S.a.checked)chk(S.a);
  if(S.scr==='p_check'&&!S.p.checked)chk(S.p);
@@ -915,17 +918,22 @@ function render(){if(S.a.fixed&&(S.a.fixed.to!==S.a.model||S.a.fixed.scale!==S.a
 /* deleting details: pick a piece (or a whole cluster), delete, undo. deletions are applied to the full model so a later boundary change keeps them */
 function cleanPick(h){const a=S.a;if(!h)return;const hitKey=x=>x.layer+':'+x.faces[0];const ex=(a.csel||[]).find(x=>x.layer===h.layer&&x.faces.includes(h.face));
  if(ex){a.csel=a.csel.filter(x=>x!==ex);render();return}const p=MASSAEngine.pieceAt(a.model,h.layer,h.face,a.cleanBy==='group');if(!p)return;a.csel=(a.csel||[]).concat(p);render()}
+/* מחיקה, גם אחרי תיקון או חיתוך: החלק נמצא במודל המקורי לפי המקום שלו, ומוסר משם, ולכן הוא לא חוזר */
+function cleanDel(){const a=S.a,sel=a.csel||[],n=sel.length;if(!n||a.fixing)return;const u=MASSAEngine.UNIT_MM[a.model.units]||1,r=MASSAEngine.deleteFrom(a.model0,a.model,sel,1.6*a.scale/u);if(!r){S.toast='זה הקיר שסוגר את צד החיתוך. מבטלים אותו במסך קנה המידה, מתחת לגבולות ההדפסה';a.csel=[];render();return}
+ if(!a.sel.some(i=>r.model.layers[i]&&r.model.layers[i].tris.length)){S.toast='זה החלק האחרון במודל, ולכן אי אפשר למחוק אותו';render();return}
+ a.model0=r.model;(a.delStack=a.delStack||[]).push(r.removed);a.csel=[];rebuildModel();a.clean=false;S.toast=n>1?`${fmtN(n)} פרטים נמחקו`:'הפרט נמחק';render()}
+document.addEventListener('keydown',e=>{const a=S.a;if(!a||!a.clean||(S.scr!=='a_check'&&S.scr!=='a_scale')||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;if((e.key==='Delete'||e.key==='Backspace')&&a.csel&&a.csel.length){e.preventDefault();cleanDel()}else if(e.key==='Escape'){e.stopPropagation();if(a.csel&&a.csel.length)a.csel=[];else a.clean=false;render()}},true);
 /* box around everything outside the main area (the far piece), as line segments for the viewer */
 function farBox(a){const r=a.cl&&a.cl.rect;if(!r)return null;let mn=[1/0,1/0,1/0],mx=[-1/0,-1/0,-1/0];a.sel.forEach(i=>{const t=a.model.layers[i]&&a.model.layers[i].tris;if(!t)return;for(let j=0;j<t.length;j+=3){const x=t[j],y=t[j+1],z=t[j+2];if(x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3])continue;if(x<mn[0])mn[0]=x;if(y<mn[1])mn[1]=y;if(z<mn[2])mn[2]=z;if(x>mx[0])mx[0]=x;if(y>mx[1])mx[1]=y;if(z>mx[2])mx[2]=z}});if(!isFinite(mn[0]))return null;
  const span=Math.max(...[0,1].map(k=>(a.an&&a.an.bb?a.an.bb.mx[k]-a.an.bb.mn[k]:0)))/(MASSAEngine.UNIT_MM[a.model.units]||1),pad=Math.max(Math.max(mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2])*0.6,span*0.025)+1e-6,P=[0,1,2,3,4,5,6,7].map(i=>[i&1?mx[0]+pad:mn[0]-pad,i&2?mx[1]+pad:mn[1]-pad,i&4?mx[2]+pad:mn[2]-pad]),E=[[0,1],[1,3],[3,2],[2,0],[4,5],[5,7],[7,6],[6,4],[0,4],[1,5],[2,6],[3,7]],b=[];E.forEach(([i,j])=>b.push(...P[i],...P[j]));return {seg:new Float32Array(b),box:[P[0],P[7]]}}
 /* typing a scale updates the result as you type (after a short pause), keeping the cursor in the field */
 {let tm=0;document.addEventListener('input',e=>{if(e.target.id!=='cscale')return;clearTimeout(tm);const el=e.target;tm=setTimeout(()=>{const v=el.value.trim(),n=+v;if(!v||!/^\d+$/.test(v)||n<1||n>5000||n===S.a.scale)return;S.a.scErr='';S.a.scale=n;S.a.scaleSet=true;S.a.shown=false;render();const f=document.getElementById('cscale');if(f){f.focus();const L=f.value.length;f.setSelectionRange(L,L)}},450)})}
-function rebuildModel(){const a=S.a,had=!!a.fixed;a.fixed=null;if(had)a.fix=null;a.refix=had;a.cl=undefined;if(a.crop){const m=MASSAEngine.crop(a.model0,a.crop.pts);a.cropK=(a.cropK||0)+1;m.cropK=a.cropK;a.model=m}else{a.cropK=(a.cropK||0)+1;a.model0.cropK=a.cropK;a.model=a.model0}a.an=null;a.float=null;a.shown=true;a.bkey=null}
+function rebuildModel(){const a=S.a,had=!!a.fixed;a.fixed=null;if(had)a.fix=null;a.refix=had;a.cl=undefined;if(a.crop){const m=MASSAEngine.crop(a.model0,a.crop.pts,cropOpt(a));a.cropK=(a.cropK||0)+1;m.cropK=a.cropK;a.model=m;a.crop.key=cropKey(a)}else{a.cropK=(a.cropK||0)+1;a.model0.cropK=a.cropK;a.model=a.model0}a.an=null;a.float=null;a.shown=true;a.bkey=null}
 /* "תקנו בשבילי": האתר סוגר פתחים, נותן עובי למשטחים ומעבה חלקים דקים, ואז בודק שוב את המודל המתוקן. רץ ברקע, עם אפשרות לבטל */
 const FIXCAP=120000;
 function startFix(again){const a=S.a;if(!a.model||!a.an||a.fixing)return;const m=a.model,an0=a.an,sc=a.scale,tok=a.fixing={step:-1,t:Date.now()};
  const end=(r,slow)=>{clearTimeout(tm);if(a.fixing!==tok)return;a.fixing=null;if(a.model===m&&r){a.cropK=(a.cropK||0)+1;r.model.cropK=a.cropK;a.fixed={from:m,to:r.model,scale:sc,pieces:r.pieces,closed:r.closed,sheets:r.sheets,an0,hl:r.hl};a.model=r.model;a.an=r.an;a.thq={k:thinKey(),r:r.tp};a.cmp=false;a.focus=null;a.bkey=null;a.fix='auto';a.fixManual=false}
-  a.fixSlow=!!slow;if(!again&&(!r||issues().M.length)){a.fix='team';a.fixManual=true}if(S.a===a)render()};
+  a.fixSlow=!!slow;if(!r&&!again||r&&issues().M.length){a.fix='team';a.fixManual=true}if(S.a===a)render()};
  const tm=setTimeout(()=>{jobStop();end(null,true)},FIXCAP);
  job('fix',{model:m,sel:a.sel,scale:sc,mat:a.mat,an:an0},k=>{tok.step=k;const el=document.getElementById('fxs');if(el)el.textContent=FIXT[k]||''}).then(r=>end(r)).catch(e=>{if(e.message!=='stop')console.error(e);end(null)});render()}
 const FIXT=['סוגרים פתחים ונותנים עובי למשטחים…','מעבים חלקים דקים…','בודקים שוב את המודל…'];
@@ -1072,7 +1080,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-par
  if(ds.unitsopen){S.a.unitsOpen=!S.a.unitsOpen;render();return}
  if(ds.cleanfar){const a=S.a;a.clean=true;a.cleanBy='group';a.csel=[];render();return}
  if(ds.cleanby){S.a.cleanBy=ds.cleanby;S.a.csel=[];render();return}
- if(ds.cleandel){const a=S.a,n=a.csel.length;if(!n)return;const r=MASSAEngine.deleteSel(a.model0,a.fixed?a.fixed.from:a.model,a.csel);a.model0=r.model;(a.delStack=a.delStack||[]).push(r.removed);a.csel=[];rebuildModel();if(S.scr==='a_scale')a.clean=false;S.toast=n>1?`נמחקו ${n} ${a.cleanBy==='group'?'גושים':'פרטים'}`:`ה${a.cleanBy==='group'?'גוש':'פרט'} נמחק`;render();return}
+ if(ds.cleandel){cleanDel();return}
  if(ds.cleanundo){const a=S.a,r=(a.delStack||[]).pop();if(!r)return;a.model0=MASSAEngine.restore(a.model0,r);a.csel=[];rebuildModel();S.toast='המחיקה בוטלה';render();return}
  if(ds.droplayer!==undefined){const a=S.a,li=+ds.droplayer,nm=a.model.layers[li].name;a.sel=a.sel.filter(x=>x!==li);Object.assign(a,{an:null,checked:false,shown:false,anErr:false,fix:null,cl:undefined,float:null,focus:null});S.toast=`השכבה ${nm} לא תודפס`;render();return}
  if(ds.cmp){S.a.cmp=!S.a.cmp;S.a.focus=null;render();return}

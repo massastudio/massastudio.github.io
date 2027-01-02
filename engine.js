@@ -195,9 +195,9 @@
   function topology(t, diag, lmap) {
     const nT = t.length / 9, tol = Math.max(diag * 1e-6, 1e-9), W = weld(t, tol), ids = W.ids, nv = W.n, pos = new Float32Array(nv * 3);
     for (let v = 0; v < nv; v++) { const i = W.first[v] * 3; pos[v * 3] = t[i]; pos[v * 3 + 1] = t[i + 1]; pos[v * 3 + 2] = t[i + 2]; }
-    const edges = new Map(); let degenerate = 0;
+    const edges = new Map(), dgn = new Uint8Array(nT); let degenerate = 0;
     for (let f = 0; f < nT; f++) { if (!(f & 4095)) pg(0.25 + 0.45 * f / nT); const a = ids[f * 3], b = ids[f * 3 + 1], c = ids[f * 3 + 2];
-      if (a === b || b === c || a === c) { degenerate++; continue; }
+      if (a === b || b === c || a === c) { degenerate++; dgn[f] = 1; continue; }
       for (const [p, q] of [[a, b], [b, c], [c, a]]) { const k = p < q ? p * 4294967296 + q : q * 4294967296 + p; const e = edges.get(k); if (e) e.push(f); else edges.set(k, [f]); } }
     const par = new Int32Array(nT).map((_, i) => i); const find = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
     const vpar = new Int32Array(nv).map((_, i) => i); const vfind = (x) => { while (vpar[x] !== x) { vpar[x] = vpar[vpar[x]]; x = vpar[x]; } return x; };
@@ -206,13 +206,13 @@
       if (fs.length === 1) { open++; const p = Math.floor(k / 4294967296), q = k % 4294967296; openVerts.add(p); openVerts.add(q);
         const r1 = vfind(p), r2 = vfind(q); if (r1 !== r2) vpar[r1] = r2; if (openSeg.length < 60000) openSeg.push(pos[p * 3], pos[p * 3 + 1], pos[p * 3 + 2], pos[q * 3], pos[q * 3 + 1], pos[q * 3 + 2]); }
       else if (fs.length > 2) nonMan++; }
-    const shells = new Set(); for (let f = 0; f < nT; f++) shells.add(find(f));
+    const shells = new Set(); for (let f = 0; f < nT; f++) if (!dgn[f]) shells.add(find(f));
     /* per layer: open edges, and flat pieces (all points in one plane = no thickness). shells with open edges or no thickness are kept out of the wall check */
     const layerOf = (f) => { if (!lmap) return 0; let lo = 0, hi = lmap.start.length - 1; while (lo < hi) { const md = (lo + hi + 1) >> 1; if (lmap.start[md] <= f) lo = md; else hi = md - 1; } return lmap.idx[lo]; };
     const by = {}, L = (li) => by[li] || (by[li] = { open: 0, flat: 0, shells: 0 }); const openShell = new Set();
     for (const [, fs] of edges) if (fs.length === 1) { openShell.add(find(fs[0])); L(layerOf(fs[0])).open++; }
     const pl = new Map(), ftol = Math.max(diag * 1e-7, 0.05);
-    for (let f = 0; f < nT; f++) { const r = find(f); let P = pl.get(r); const i = f * 9;
+    for (let f = 0; f < nT; f++) { if (dgn[f]) continue; const r = find(f); let P = pl.get(r); const i = f * 9;
       if (!P) { const n = normalOf(t, i); if (!n[3]) continue; const len = Math.hypot(n[0], n[1], n[2]) || 1; P = { n: [n[0] / len, n[1] / len, n[2] / len], d: 0, flat: true, f }; P.d = P.n[0] * t[i] + P.n[1] * t[i + 1] + P.n[2] * t[i + 2]; pl.set(r, P); }
       if (!P.flat) continue; for (let k = 0; k < 9; k += 3) if (Math.abs(P.n[0] * t[i + k] + P.n[1] * t[i + k + 1] + P.n[2] * t[i + k + 2] - P.d) > ftol) { P.flat = false; break; } }
     const flatShell = new Set(); let flat = 0; pl.forEach((P, r) => { L(layerOf(P.f)).shells++; if (P.flat) { flatShell.add(r); flat++; L(layerOf(P.f)).flat++; } });
@@ -293,12 +293,14 @@
         for (let k = 0; k < 9; k++) { const c = k ? 0.55 : 1, s = k ? 0.835 : 0, h = k * Math.PI / 4 + 0.2, cu = Math.cos(h) * s, cv = Math.sin(h) * s; all++; if (!hit(x, y, z, nx * c + ux * cu + vx * cv, ny * c + uy * cu + vy * cv, nz * c + vz * cv, f)) free++; } if (free >= 3) out[o] = 1; } } }); return out; }
   /* weld corners that are within one tolerance step: a number for every corner. n = how many different points */
   function weld(t, tol, tag) {
-    const n = t.length / 3, ids = new Int32Array(n), cap = 1 << Math.ceil(Math.log2(n * 2 + 16)), mask = cap - 1, slot = new Int32Array(cap).fill(-1), first = new Int32Array(n); let nv = 0;
+    const n = t.length / 3, ids = new Int32Array(n), cap = 1 << Math.ceil(Math.log2(n * 2 + 16)), mask = cap - 1, slot = new Int32Array(cap).fill(-1), first = new Int32Array(n); let nv = 0, h = 0;
     const X = new Float64Array(n), Y = new Float64Array(n), Z = new Float64Array(n), G = tag ? new Int32Array(n) : null;
-    for (let i = 0; i < n; i++) { const x = Math.round(t[i * 3] / tol), y = Math.round(t[i * 3 + 1] / tol), z = Math.round(t[i * 3 + 2] / tol), g = tag ? tag((i / 3) | 0) : 0;
-      let h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(z | 0, 83492791) ^ Math.imul(g, 2654435761 | 0); h = Math.imul(h ^ (h >>> 15), 0x5bd1e995); h = (h ^ (h >>> 13)) & mask; let v;
-      while ((v = slot[h]) >= 0 && (X[v] !== x || Y[v] !== y || Z[v] !== z || (tag && G[v] !== g))) h = (h + 1) & mask;
-      if (v < 0) { v = nv++; slot[h] = v; X[v] = x; Y[v] = y; Z[v] = z; if (tag) G[v] = g; first[v] = i; } ids[i] = v; }
+    const look = (x, y, z, g) => { h = Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(z | 0, 83492791) ^ Math.imul(g, 2654435761 | 0); h = Math.imul(h ^ (h >>> 15), 0x5bd1e995); h = (h ^ (h >>> 13)) & mask; let v; while ((v = slot[h]) >= 0 && (X[v] !== x || Y[v] !== y || Z[v] !== z || (tag && G[v] !== g))) h = (h + 1) & mask; return v; };
+    for (let i = 0; i < n; i++) { const ax = t[i * 3] / tol, ay = t[i * 3 + 1] / tol, az = t[i * 3 + 2] / tol, x = Math.round(ax), y = Math.round(ay), z = Math.round(az), g = tag ? tag((i / 3) | 0) : 0; let v = look(x, y, z, g);
+      if (v < 0) { const hh = h; /* the same corner can fall on the two sides of a step. a neighbour that is really close is the same point */
+        const dx = ax - x, dy = ay - y, dz = az - z, sx = Math.abs(dx) > 0.3 ? Math.sign(dx) : 0, sy = Math.abs(dy) > 0.3 ? Math.sign(dy) : 0, sz = Math.abs(dz) > 0.3 ? Math.sign(dz) : 0;
+        if (sx || sy || sz) for (let m = 1; m < 8 && v < 0; m++) { if ((m & 1 && !sx) || (m & 2 && !sy) || (m & 4 && !sz)) continue; const w = look(x + (m & 1 ? sx : 0), y + (m & 2 ? sy : 0), z + (m & 4 ? sz : 0), g); if (w < 0) continue; const o = first[w] * 3; if (Math.abs(t[o] / tol - ax) < 0.4 && Math.abs(t[o + 1] / tol - ay) < 0.4 && Math.abs(t[o + 2] / tol - az) < 0.4) v = w; }
+        if (v < 0) { v = nv++; slot[hh] = v; X[v] = x; Y[v] = y; Z[v] = z; if (tag) G[v] = g; first[v] = i; } } ids[i] = v; }
     return { ids, n: nv, first }; }
   /* a list of triangles -> points and indices for a print file, in which every edge belongs to exactly two faces.
      two volumes that only touch along a line (common in Rhino) share an edge between four faces, and the slicer reports it as an error. here each volume gets its own points there, nothing moves.
@@ -352,37 +354,91 @@
         out.push([a, b, c]); idx.splice(k, 1); cut = true; break; }
       if (!cut) break; }
     if (idx.length === 3) out.push(idx.map((i) => pts[i])); return out; }
-  function clipTri(T, C) { /* T: 3 points [x,y,z]; C: CCW triangle [x,y]; Sutherland-Hodgman */
-    let poly = T; for (let e = 0; e < 3 && poly.length; e++) { const a = C[e], b = C[(e + 1) % 3], side = (p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]); const out = [];
-      for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length], sp = side(p), sq = side(q);
-        if (sp >= 0) out.push(p); if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]); } }
-      poly = out; } return poly; }
-  function crop(model, pts) {
-    const pieces = earClip(pts).map((c) => ({ c, x0: Math.min(c[0][0], c[1][0], c[2][0]), x1: Math.max(c[0][0], c[1][0], c[2][0]), y0: Math.min(c[0][1], c[1][1], c[2][1]), y1: Math.max(c[0][1], c[1][1], c[2][1]) }));
-    const X0 = Math.min(...pts.map((p) => p[0])), X1 = Math.max(...pts.map((p) => p[0])), Y0 = Math.min(...pts.map((p) => p[1])), Y1 = Math.max(...pts.map((p) => p[1]));
-    const inT = (x, y, c) => { for (let e = 0; e < 3; e++) { const a = c[e], b = c[(e + 1) % 3]; if ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) < 0) return false; } return true; };
-    const upArea = (t) => { let A = 0; for (let i = 0; i < t.length; i += 9) { const z = (t[i + 3] - t[i]) * (t[i + 7] - t[i + 1]) - (t[i + 4] - t[i + 1]) * (t[i + 6] - t[i]); if (z > 0) A += z; } return A; };
-    /* a convex boundary (a rectangle) keeps every triangle inside it untouched, so a piece can still be matched and deleted after the cut */
-    let sg = 0, convex = true; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], r = pts[(i + 2) % pts.length], v = (q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]); if (v) { if (sg && Math.sign(v) !== sg) convex = false; sg = sg || Math.sign(v); } });
-    const inside = (x, y) => pts.every((a, i) => { const b = pts[(i + 1) % pts.length]; return ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) * sg >= 0; });
-    const layers = model.layers.map((l) => { const t = l.tris, out = []; let n = 0;
-      const push = (a, b, c) => { out.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); n++; };
+  function crop(model, pts, o) {
+    o = o || {}; const f = UNIT_MM[model.units] || 1, sc = o.scale || 200, D2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    /* the boundary, counter-clockwise, without repeated points. it is pulled in by a hair, so a wall that lies exactly on the line is cut cleanly and not left half in and half out */
+    let P = pts.map((p) => [+p[0], +p[1]]).filter((p, i, L) => D2(p, L[(i + 1) % L.length]) > 0); let ar = 0; P.forEach((a, i) => { const b = P[(i + 1) % P.length]; ar += a[0] * b[1] - b[0] * a[1]; }); if (ar < 0) P.reverse();
+    const nP = P.length, big = Math.max(...P.map((p) => Math.max(Math.abs(p[0]), Math.abs(p[1])))), x0 = Math.min(...P.map((p) => p[0])), x1 = Math.max(...P.map((p) => p[0])), y0 = Math.min(...P.map((p) => p[1])), y1 = Math.max(...P.map((p) => p[1])), dg = Math.hypot(x1 - x0, y1 - y0) || 1, hair = Math.max(dg * 6.3e-5, big * 6.3e-6);
+    const nrm = P.map((a, i) => { const b = P[(i + 1) % nP], l = D2(a, b); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; });
+    P = P.map((p, i) => { const a = nrm[(i + nP - 1) % nP], b = nrm[i], k = hair / Math.max(0.2, 1 + a[0] * b[0] + a[1] * b[1]); return [p[0] + (a[0] + b[0]) * k, p[1] + (a[1] + b[1]) * k]; });
+    const side = (a, b, p) => { const sw = a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]), u = sw ? b : a, v = sw ? a : b, d = (v[0] - u[0]) * (p[1] - u[1]) - (v[1] - u[1]) * (p[0] - u[0]); return sw ? -d : d; };
+    const convex = P.every((a, i) => side(a, P[(i + 1) % nP], P[(i + 2) % nP]) >= 0), box = (c) => ({ c, x0: Math.min(...c.map((p) => p[0])), x1: Math.max(...c.map((p) => p[0])), y0: Math.min(...c.map((p) => p[1])), y1: Math.max(...c.map((p) => p[1])) });
+    const pieces = (convex ? [P] : earClip(P)).map(box), A = box(P), g = Math.pow(2, Math.round(Math.log2(Math.max(dg, big) * 1.2e-7))), q1 = (v) => Math.fround(Math.round(v / g) * g);
+    /* every cut point is worked out from the same two corners in the same order, so two triangles that share an edge get exactly the same point */
+    const mix = (p, q, sp, sq) => { const sw = p[0] > q[0] || (p[0] === q[0] && (p[1] > q[1] || (p[1] === q[1] && p[2] > q[2]))); if (sw) { let w = p; p = q; q = w; w = sp; sp = sq; sq = w; } const t = sp / (sp - sq); const r = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]; r.n = true; return r; };
+    const clip = (T, C) => { let poly = T; for (let e = 0; e < C.length && poly.length; e++) { const a = C[e], b = C[(e + 1) % C.length], S = poly.map((p) => side(a, b, p)), out = []; for (let i = 0; i < poly.length; i++) { const j = (i + 1) % poly.length; if (S[i] >= 0) out.push(poly[i]); if ((S[i] >= 0) !== (S[j] >= 0)) out.push(mix(poly[i], poly[j], S[i], S[j])); } poly = out; } return poly; };
+    const inC = (p, C) => { for (let e = 0; e < C.length; e++) if (side(C[e], C[(e + 1) % C.length], p) < 0) return false; return true; };
+    const len = P.map((a, i) => D2(a, P[(i + 1) % nP])), dir = P.map((a, i) => { const b = P[(i + 1) % nP]; return [(b[0] - a[0]) / len[i], (b[1] - a[1]) / len[i]]; }), off = []; len.reduce((s, l, i) => (off[i] = s, s + l), 0); const tl = g * 6;
+    /* where a point sits on side k: along it, or null if it is not on it */
+    const on = (p, k) => { const a = P[k], u = dir[k], x = p[0] - a[0], y = p[1] - a[1], s = x * u[0] + y * u[1]; if (Math.abs(x * u[1] - y * u[0]) > tl || s < -tl || s > len[k] + tl) return null; return s <= tl ? 0 : s >= len[k] - tl ? len[k] : s; };
+    const upArea = (t) => { let S = 0; for (let i = 0; i < t.length; i += 9) { const z = (t[i + 3] - t[i]) * (t[i + 7] - t[i + 1]) - (t[i + 4] - t[i + 1]) * (t[i + 6] - t[i]); if (z > 0) S += z; } return S; };
+    const cut = [], stat = { caps: 0, walls: 0, left: 0 };
+    const layers = model.layers.map((l, li) => { const t = l.tris, out = [], ed = [];
       for (let i = 0; i < t.length; i += 9) {
-        const tx0 = Math.min(t[i], t[i + 3], t[i + 6]), tx1 = Math.max(t[i], t[i + 3], t[i + 6]), ty0 = Math.min(t[i + 1], t[i + 4], t[i + 7]), ty1 = Math.max(t[i + 1], t[i + 4], t[i + 7]);
-        if (tx1 < X0 || tx0 > X1 || ty1 < Y0 || ty0 > Y1) continue;
+        const tx0 = Math.min(t[i], t[i + 3], t[i + 6]), tx1 = Math.max(t[i], t[i + 3], t[i + 6]), ty0 = Math.min(t[i + 1], t[i + 4], t[i + 7]), ty1 = Math.max(t[i + 1], t[i + 4], t[i + 7]); if (tx1 < A.x0 || tx0 > A.x1 || ty1 < A.y0 || ty0 > A.y1) continue;
         const T = [[t[i], t[i + 1], t[i + 2]], [t[i + 3], t[i + 4], t[i + 5]], [t[i + 6], t[i + 7], t[i + 8]]];
-        if (convex && sg && inside(T[0][0], T[0][1]) && inside(T[1][0], T[1][1]) && inside(T[2][0], T[2][1])) { push(T[0], T[1], T[2]); continue; }
-        let whole = false;
+        if (pieces.some((pc) => tx0 >= pc.x0 && tx1 <= pc.x1 && ty0 >= pc.y0 && ty1 <= pc.y1 && T.every((p) => inC(p, pc.c)))) { for (let k = 0; k < 9; k++) out.push(t[i + k]); continue; }
         for (const pc of pieces) { if (tx1 < pc.x0 || tx0 > pc.x1 || ty1 < pc.y0 || ty0 > pc.y1) continue;
-          if (inT(T[0][0], T[0][1], pc.c) && inT(T[1][0], T[1][1], pc.c) && inT(T[2][0], T[2][1], pc.c)) { push(T[0], T[1], T[2]); whole = true; break; } }
-        if (whole) continue;
-        for (const pc of pieces) { if (tx1 < pc.x0 || tx0 > pc.x1 || ty1 < pc.y0 || ty0 > pc.y1) continue;
-          const q = clipTri(T, pc.c); for (let k = 1; k + 1 < q.length; k++) push(q[0], q[k], q[k + 1]); }
-      }
-      const tris = new Float32Array(out), nl = Object.assign({}, l, { tris, count: n });
-      /* the cut leaves the pieces open, so the volume is scaled by how much of the layer's plan area is kept */
-      const A0 = upArea(t); nl.vol = A0 > 0 ? (l.vol || 0) * Math.min(1, upArea(tris) / A0) : 0; return nl; });
-    return Object.assign({}, model, { layers, cropped: true });
+          const q = clip(T, pc.c).map((p) => (p.n ? [q1(p[0]), q1(p[1]), q1(p[2])] : p)).filter((p, j, L) => { const r = L[(j + 1) % L.length]; return p[0] !== r[0] || p[1] !== r[1] || p[2] !== r[2]; }); if (q.length < 3) continue;
+          for (let k = 1; k + 1 < q.length; k++) out.push(...q[0], ...q[k], ...q[k + 1]);
+          for (let j = 0; j < q.length; j++) { const a = q[j], b = q[(j + 1) % q.length]; for (let k = 0; k < nP; k++) { const sa = on(a, k); if (sa === null) continue; const sb = on(b, k); if (sb === null) continue; /* the lid runs the other way */ ed.push({ k, a: b, b: a, sa: sb, sb: sa, w: 0 }); break; } } } }
+      const capped = ed.length ? caps(ed, li, out) : true, tris = new Float32Array(out), nl = Object.assign({}, l, { tris, count: tris.length / 9 });
+      if (tris.length === t.length) nl.vol = l.vol; else if (capped && ed.length) nl.vol = Math.abs(volume(tris)); else { const A0 = upArea(t); nl.vol = A0 > 0 ? (l.vol || 0) * Math.min(1, upArea(tris) / A0) : 0; } return nl; });
+    /* lids on the cut: the section of every body on every side of the boundary */
+    function caps(ed, li, out) { const key = (p) => p[0] + ',' + p[1] + ',' + p[2]; let whole = true; const perSide = P.map(() => []); { const M = new Map(); ed.forEach((e) => { e.ka = key(e.a); e.kb = key(e.b); const r = e.k + '|' + e.kb + '|' + e.ka, L = M.get(r); if (L && L.length) { L.pop().dead = true; e.dead = true; return; } const m = e.k + '|' + e.ka + '|' + e.kb; if (M.has(m)) M.get(m).push(e); else M.set(m, [e]); }); ed.forEach((e) => { if (e.dead) return; perSide[e.k].push(e); if (!o.sel || o.sel.includes(li)) { e.li = li; cut.push(e); } }); }
+      /* the section of a closed body is a closed line around the boundary. small cracks in the file are joined first, and a line that stays open belongs to a surface, which has no inside to close */
+      const J = new Map(), up = (x) => { while (x.up !== x) x = x.up = x.up.up; return x; }, jt = (id, p, k, s) => { let x = J.get(id); if (!x) { J.set(id, x = { id, p, n: 0, at: new Map() }); x.up = x; } x.at.set(k, s); return x; }, E0 = [].concat(...perSide); E0.forEach((e) => { const a = jt(e.ka, e.a, e.k, e.sa), b = jt(e.kb, e.b, e.k, e.sb); a.n++; b.n++; up(a).up = up(b); });
+      { const lim = 0.6 * sc / f, L = [...J.values()].filter((x) => x.n % 2); if (L.length > 1 && L.length < 600) { const C = []; L.forEach((a, i) => { for (let j = i + 1; j < L.length; j++) { const d = Math.hypot(a.p[0] - L[j].p[0], a.p[1] - L[j].p[1], a.p[2] - L[j].p[2]); if (d > lim) continue; const k = [...a.at.keys()].find((q) => L[j].at.has(q)); if (k !== undefined) C.push([d, a, L[j], k]); } }); C.sort((a, b) => a[0] - b[0]).forEach(([, a, b, k]) => { if (a.n % 2 === 0 || b.n % 2 === 0) return; a.n++; b.n++; up(a).up = up(b); perSide[k].push({ k, ka: a.id, kb: b.id, a: a.p, b: b.p, sa: a.at.get(k), sb: b.at.get(k), fake: true, w: 0 }); }); } }
+      J.forEach((x) => { if (x.n % 2) { up(x).loose = true; whole = false; } });
+      perSide.forEach((E, k) => { E = E.filter((e) => !up(J.get(e.ka)).loose); if (!E.length) return; const V = new Map(), v = (id, p, s) => { let x = V.get(id); if (!x) V.set(id, x = { id, p, s, z: p[2], out: [], inn: [] }); return x; }; const add = (e, a, b) => { e.va = a; e.vb = b; a.out.push(e); b.inn.push(e); };
+        E.forEach((e) => add(e, v(e.ka, e.a, e.sa), v(e.kb, e.b, e.sb)));
+        /* a body that goes around a corner of the boundary: its section ends at the corner, and a straight line closes it there */
+        [0, len[k]].forEach((s) => { let L = []; V.forEach((x) => { if (x.s === s && (x.out.length + x.inn.length) % 2) L.push(x); }); if (!L.length) return; L.sort((a, b) => a.z - b.z); const sg = (x) => Math.sign(x.inn.length - x.out.length) * (s ? 1 : -1), pair = (a, b) => (((a.inn.length - a.out.length) > 0) ? add({ k, fake: true, w: 0 }, a, b) : add({ k, fake: true, w: 0 }, b, a));
+          /* from below: the bottom of a body and then its top. what is left after that is a body drawn inside out, or the line of a surface */
+          [1, -1].forEach((d) => { const st = [], rest = new Set(L), P2 = []; L.forEach((x) => { if (sg(x) === d) st.push(x); else if (st.length) { const y = st.pop(); rest.delete(x); rest.delete(y); P2.push([y, x]); } }); L = L.filter((x) => rest.has(x)); P2.forEach(([a, b]) => pair(a, b)); }); });
+        const loops = [], take = (e) => { e.used = true; e.va.out.splice(e.va.out.indexOf(e), 1); e.vb.inn.splice(e.vb.inn.indexOf(e), 1); };
+        const all = []; V.forEach((x) => x.out.forEach((e) => all.push(e)));
+        all.forEach((e0) => { if (e0.used) return; const path = [{ v: e0.va, e: e0, f: 1 }], at = new Map([[e0.va.id, 0]]); let x = e0.vb; take(e0);
+          for (let guard = 0; guard < 400000; guard++) { const i = at.get(x.id); if (i !== undefined) { const L = path.splice(i); L.forEach((q) => at.delete(q.v.id)); if (L.length > 2) loops.push(L); if (!path.length) return; }
+            const e = x.out[0] || x.inn[0]; if (!e) break; const fw = e.va === x; at.set(x.id, path.length); path.push({ v: x, e, f: fw ? 1 : -1 }); take(e); x = fw ? e.vb : e.va; }
+          whole = false; });
+        const R = loops.map((L) => { const q = L.map((c) => [c.v.s, c.v.z]); let a = 0; q.forEach((c, i) => { const n = q[(i + 1) % q.length]; a += c[0] * n[1] - n[0] * c[1]; }); const turn = L.reduce((s, c) => s + c.f, 0) < 0 ? -1 : 1; if (turn < 0) { L.reverse(); q.reverse(); a = -a; L.forEach((c) => { c.f = -c.f; }); } return { L, q, a, or: Math.sign(a) || 1, kids: [], up: null }; }).filter((r) => Math.abs(r.a) > tl * tl).sort((a, b) => Math.abs(b.a) - Math.abs(a.a));
+        R.forEach((r, i) => { for (let j = i - 1; j >= 0; j--) { const u = R[j]; let c = 0; const m = Math.min(9, r.q.length); for (let h = 0; h < m; h++) { const a = Math.floor(h * r.q.length / m), p = r.q[a], n = r.q[(a + 1) % r.q.length]; if (inPoly((p[0] + n[0]) / 2, (p[1] + n[1]) / 2, u.q)) c++; } if (c * 2 > m) { r.up = u; break; } } r.hole = !!(r.up && !r.up.hole && r.up.or !== r.or); if (r.hole) r.up.kids.push(r); });
+        R.forEach((r) => { const s = (r.hole ? r.up.or : r.or); r.L.forEach((c) => { if (!c.e.fake) c.e.w = s * c.f; }); if (r.hole) return; const W = [].concat(r.L, ...r.kids.map((h) => h.L)).map((c) => c.v.p), T = triPoly(r.q, r.kids.map((h) => h.q)); if (!T) { stat.left++; whole = false; return; }
+          stat.caps++; T.forEach(([a, b, c]) => { if (r.or < 0) out.push(...W[a], ...W[c], ...W[b]); else out.push(...W[a], ...W[b], ...W[c]); }); }); });
+      return whole; }
+    if (!o.open && cut.length) { try { sides(); } catch (x) { if (typeof console !== 'undefined') console.error(x); } }
+    /* a hollow that the cut has opened (a basement, a hollow plot, a room) gets a straight wall on the line of the cut.
+       all the sides of the boundary are laid out as one long strip. whatever in the strip cannot be reached from above or from below is such a hollow */
+    function sides() { const total = off[nP - 1] + len[nP - 1], mm = sc / f, gap = 0.5 * mm, tk = 1.2 * mm, ds = total * 3e-7;
+      let G = cut.map((e) => { let s0 = off[e.k] + e.sa, s1 = off[e.k] + e.sb, z0 = e.a[2], z1 = e.b[2], w = e.w; if (s0 > s1) { let c = s0; s0 = s1; s1 = c; c = z0; z0 = z1; z1 = c; w = -w; } return { s0, s1, z0, z1, w, li: e.li }; });
+      let br = [0, ...off, total]; G.forEach((e) => br.push(e.s0, e.s1)); const fixed = new Set([...off, total]); const pack = () => { br.sort((a, b) => a - b); const r = []; br.forEach((s) => { const l = r.length - 1; if (l >= 0 && s - r[l] <= ds) { if (fixed.has(s)) r[l] = s; } else r.push(s); }); br = r; }, ix = (s) => { let lo = 0, hi = br.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (br[m] < s) lo = m + 1; else hi = m; } return lo > 0 && Math.abs(br[lo - 1] - s) <= Math.abs(br[lo] - s) ? lo - 1 : lo; };
+      const zAt = (e, s) => (e.s1 === e.s0 ? e.z0 : e.z0 + (e.z1 - e.z0) * Math.min(1, Math.max(0, (s - e.s0) / (e.s1 - e.s0)))); let col, stand;
+      const build = () => { pack(); col = Array.from({ length: br.length - 1 }, () => []); stand = Array.from({ length: br.length }, () => []); let c = 0; G.forEach((e) => { const a = ix(e.s0), b = ix(e.s1); if (a === b) { stand[a].push([Math.min(e.z0, e.z1), Math.max(e.z0, e.z1)]); return; } c += b - a; if (c > 2e6) throw new Error('section too big'); for (let j = a; j < b; j++) col[j].push({ e, l: j === a ? e.z0 : zAt(e, br[j]), r: j === b - 1 ? e.z1 : zAt(e, br[j + 1]) }); }); };
+      build(); { const more = []; col.forEach((C, j) => { C.sort((a, b) => a.l - b.l || a.r - b.r); for (let i = 0; i < C.length; i++) for (let m = i + 1; m < C.length; m++) { const a = C[i], b = C[m], d0 = b.l - a.l, d1 = a.r - b.r; if (d0 > g && d1 > g) more.push(br[j] + (br[j + 1] - br[j]) * d0 / (d0 + d1)); } }); if (more.length) { if (more.length > 20000) return; br.push(...more); build(); } }
+      /* cells between one line and the next */
+      const cells = [], nx = []; col.forEach((C, j) => { C.sort((a, b) => a.l + a.r - b.l - b.r); let w = 0; const L = []; for (let i = 0; i <= C.length; i++) { const lo = C[i - 1], hi = C[i]; if (lo) w += lo.e.w; const c = { j, id: cells.length, l0: lo ? lo.l : -Infinity, r0: lo ? lo.r : -Infinity, l1: hi ? hi.l : Infinity, r1: hi ? hi.r : Infinity, lo: lo && lo.e, hi: hi && hi.e, mat: w > 0 }; if (lo && hi) { c.l1 = Math.max(c.l0, c.l1); c.r1 = Math.max(c.r0, c.r1); } cells.push(c); L.push(c); } nx.push(L); });
+      const par = cells.map((_, i) => i), find = (x) => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; }, n = nx.length, links = [];
+      for (let j = 0; j < n; j++) { const jn = (j + 1) % n, B = stand[j + 1].concat(j + 1 === n ? stand[0] : []).sort((a, b) => a[0] - b[0]); let b0 = 0; const R = nx[jn].filter((c) => !c.mat);
+        nx[j].forEach((a) => { if (a.mat) return; while (b0 < R.length && R[b0].l1 < a.r0) b0++; for (let i = b0; i < R.length; i++) { const b = R[i]; if (b.l0 > a.r1) break; let lo = Math.max(a.r0, b.l0); const hi = Math.min(a.r1, b.l1); let free = 0; for (const [p, q] of B) { if (q <= lo || p >= hi) continue; if (p > lo) free = Math.max(free, p - lo); lo = Math.max(lo, q); } if (hi > lo) free = Math.max(free, hi - lo); if (free > gap) { links.push([a.id, b.id, j]); par[find(a.id)] = find(b.id); } } }); }
+      const air = new Set(); nx.forEach((L) => { air.add(find(L[0].id)); air.add(find(L[L.length - 1].id)); }); /* up and down meet only outside the strip */ const reg = new Map(); cells.forEach((c) => { if (c.mat || !c.lo || !c.hi) return; const r = find(c.id); if (air.has(r)) return; let q = reg.get(r); if (!q) reg.set(r, q = { c: [], a: 0, cols: new Set(), link: new Set() }); q.c.push(c); q.cols.add(c.j); q.a += (c.l1 - c.l0 + c.r1 - c.r0) / 2 * (br[c.j + 1] - br[c.j]); });
+      links.forEach(([a, , j]) => { const q = reg.get(find(a)); if (q) q.link.add(j); });
+      reg.forEach((q) => { if (q.a < 6 * mm * mm) return; /* all the way around: only if there is a real floor under it, and not a loose surface far below */
+        if (q.link.size === n) { const low = new Map(); q.c.forEach((c) => { const o2 = low.get(c.j); if (!o2 || c.l0 < o2.l0) low.set(c.j, c); }); let so = 0; low.forEach((c) => { if (c.lo.w) so += br[c.j + 1] - br[c.j]; }); if (so < total * 0.5) return; }
+        const vote = new Map(); q.c.forEach((c) => { const w = br[c.j + 1] - br[c.j]; vote.set(c.hi.li, (vote.get(c.hi.li) || 0) + w * 1.5); vote.set(c.lo.li, (vote.get(c.lo.li) || 0) + w); }); const li = [...vote].sort((a, b) => b[1] - a[1])[0][0], add = [];
+        for (let k = 0; k < nP; k++) { const s0 = off[k], s1 = off[k] + len[k], C = q.c.filter((c) => br[c.j] >= s0 - ds && br[c.j + 1] <= s1 + ds); if (C.length) panel(C, k, add); }
+        if (!add.length) return; stat.walls++; const l = layers[li], tr = new Float32Array(l.tris.length + add.length); tr.set(l.tris); tr.set(add, l.tris.length); layers[li] = Object.assign({}, l, { tris: tr, count: tr.length / 9, vol: (l.vol || 0) + Math.abs(volume(new Float32Array(add.map((v, i) => v - add[i % 3])))) }); });
+      function panel(C, k, add) { const E = new Map(), id = (s, z) => s + '|' + Math.round(z / (g * 4)), put = (s, z, t, y) => { const a = id(s, z), b = id(t, y); if (a === b) return; const r = b + '>' + a; if (E.has(r)) { E.delete(r); return; } E.set(a + '>' + b, [a, b, s, z, t, y]); }; const ys = new Map(); C.forEach((c) => { [[c.j, c.l0, c.l1], [c.j + 1, c.r0, c.r1]].forEach(([j, a, b]) => { let L = ys.get(j); if (!L) ys.set(j, L = []); L.push(a, b); }); }); ys.forEach((L) => L.sort((a, b) => a - b));
+        const up = (j, a, b, rev) => { const L = [a, ...ys.get(j).filter((z) => z > a && z < b), b]; for (let i = 0; i + 1 < L.length; i++) if (rev) put(br[j], L[i + 1], br[j], L[i]); else put(br[j], L[i], br[j], L[i + 1]); };
+        C.forEach((c) => { const a = c.j, b = c.j + 1; put(br[a], c.l0, br[b], c.r0); up(b, c.r0, c.r1); put(br[b], c.r1, br[a], c.l1); up(a, c.l0, c.l1, true); });
+        const st = new Map(); E.forEach((e) => { if (st.has(e[0])) st.get(e[0]).push(e); else st.set(e[0], [e]); }); const loops = []; st.forEach((L0) => { while (L0.length) { let e = L0.pop(); const path = [], at = new Map(); for (let gd = 0; gd < 200000 && e; gd++) { at.set(e[0], path.length); path.push(e); const i = at.get(e[1]); if (i !== undefined) { const L = path.splice(i); L.forEach((q2) => at.delete(q2[0])); loops.push(L.map((q2) => [q2[2] - off[k], q2[3]])); if (!path.length) break; } const N = st.get(e[1]); e = N && N.pop(); } } });
+        /* points in the middle of a straight line are not needed here */ const thin2 = (L) => { let ch = true; while (ch && L.length > 3) { ch = false; L = L.filter((p, i, M) => { if (ch) return true; const a = M[(i + M.length - 1) % M.length], b = M[(i + 1) % M.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); const d = Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])); if (l > 0 && d / l < g * 3) { ch = true; return false; } return true; }); } return L; };
+        const area = (L) => { let a = 0; L.forEach((p, i) => { const b = L[(i + 1) % L.length]; a += p[0] * b[1] - b[0] * p[1]; }); return a / 2; }, Q = loops.map(thin2).filter((L) => L.length > 2).map((L) => ({ L, a: area(L), h: [] })).filter((q2) => Math.abs(q2.a) > mm * mm * 0.02), O = Q.filter((q2) => q2.a > 0); Q.filter((q2) => q2.a < 0).forEach((h) => { const p = h.L[0], n2 = h.L[1], u = O.filter((w) => inPoly((p[0] + n2[0]) / 2, (p[1] + n2[1]) / 2, w.L)).sort((a, b) => a.a - b.a)[0]; if (u) u.h.push(h.L); });
+        const half = (i) => { const a = dir[(i + nP - 1) % nP], b = dir[i], c = -(a[0] * b[0] + a[1] * b[1]), s = a[0] * b[1] - a[1] * b[0], th = s >= 0 ? Math.acos(Math.max(-1, Math.min(1, c))) : 2 * Math.PI - Math.acos(Math.max(-1, Math.min(1, c))); return 1 / Math.tan(th / 2); }, cl = (v) => Math.max(-len[k] * 0.45, Math.min(len[k] * 0.45, v)), m0 = cl(tk * half(k)), m1 = cl(tk * half((k + 1) % nP)), u = dir[k], nn = [-u[1], u[0]], a0 = P[k];
+        const at3 = (p, back) => { let s = p[0]; if (back) { if (s <= ds) s += m0; else if (s >= len[k] - ds) s -= m1; } const d = back ? tk : 0; return [q1(a0[0] + u[0] * s + nn[0] * d), q1(a0[1] + u[1] * s + nn[1] * d), q1(p[1])]; };
+        O.forEach((q2) => { const T = triPoly(q2.L, q2.h); if (!T) { stat.left++; return; } const W = [].concat(q2.L, ...q2.h), F = W.map((p) => at3(p, false)), B = W.map((p) => at3(p, true)); T.forEach(([a, b, c]) => { add.push(...F[a], ...F[b], ...F[c]); add.push(...B[a], ...B[c], ...B[b]); });
+          [q2.L, ...q2.h].reduce((o0, L) => { const inner = o0 > 0, a2 = area(L), rev = inner ? a2 > 0 : a2 < 0; for (let i = 0; i < L.length; i++) { let a = o0 + i, b = o0 + (i + 1) % L.length; if (rev) { const w = a; a = b; b = w; } add.push(...F[b], ...F[a], ...B[a], ...F[b], ...B[a], ...B[b]); } return o0 + L.length; }, 0); }); } }
+    return Object.assign({}, model, { layers, cropped: true, cut: stat, _pc: null });
   }
   /* a part of the model far from the rest (a leftover copy, a stray block): find the main cluster along x and y.
      returns the box of the main cluster and how far the rest is, or null when the model is one piece */
@@ -578,6 +634,18 @@
       const out = new Float32Array(keep.length * 9); keep.forEach((i, k) => out.set(t.subarray(i * 9, i * 9 + 9), k * 9)); const rm = new Float32Array(gone.length * 9); gone.forEach((i, k) => rm.set(t.subarray(i * 9, i * 9 + 9), k * 9)); removed[li] = rm;
       const nl = Object.assign({}, l, { tris: out, count: keep.length }); nl.vol = Math.abs(volume(out)); return nl; });
     return { model: Object.assign({}, model, { layers, _pc: null }), removed }; }
+  /* the same, for a pick that was made on a model that the site has already changed (cut, closed or thickened). the corners there are not the corners of the file any more,
+     so the original piece is found by its place: first by equal triangles, and if there are none, by the nearest surface within `reach`. whole pieces are removed, so nothing of them comes back after another cut */
+  function deleteFrom(full, cur, sel, reach) { const pick = new Map(), d3 = (p, t, i) => { const a = [t[i], t[i + 1], t[i + 2]], ab = [t[i + 3] - a[0], t[i + 4] - a[1], t[i + 5] - a[2]], ac = [t[i + 6] - a[0], t[i + 7] - a[1], t[i + 8] - a[2]], ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]], dt = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+      const d1 = dt(ab, ap), d2 = dt(ac, ap), aa = dt(ab, ab), bb = dt(ac, ac), m = dt(ab, ac), D = aa * bb - m * m; let u = D > 0 ? (bb * d1 - m * d2) / D : -1, v = D > 0 ? (aa * d2 - m * d1) / D : -1; const at = (x, y) => Math.hypot(ap[0] - ab[0] * x - ac[0] * y, ap[1] - ab[1] * x - ac[1] * y, ap[2] - ab[2] * x - ac[2] * y); if (u >= 0 && v >= 0 && u + v <= 1) return at(u, v);
+      const cl = (x) => Math.max(0, Math.min(1, x)), e = [ab[0] - ac[0], ab[1] - ac[1], ab[2] - ac[2]], q = dt(e, e), w = q > 0 ? cl((d1 - d2 - m + bb) / q) : 0; return Math.min(at(aa > 0 ? cl(d1 / aa) : 0, 0), at(0, bb > 0 ? cl(d2 / bb) : 0), at(w, 1 - w)); };
+    sel.forEach((x) => { const li = x.layer, T = full.layers[li] && full.layers[li].tris, t = cur.layers[li] && cur.layers[li].tris; if (!T || !t) return; const nT = T.length / 9, seeds = new Map(), key = (a, i) => { let s = ''; for (let k = 0; k < 9; k++) s += a[i * 9 + k] + ','; return s; };
+      const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity], K = new Set(); x.faces.forEach((i) => { K.add(key(t, i)); for (let k = 0; k < 9; k++) { const v = t[i * 9 + k]; if (v < mn[k % 3]) mn[k % 3] = v; if (v > mx[k % 3]) mx[k % 3] = v; } });
+      const near = []; for (let i = 0; i < nT; i++) { let ok = true; for (let k = 0; k < 3 && ok; k++) { const a = T[i * 9 + k], b = T[i * 9 + 3 + k], c = T[i * 9 + 6 + k]; if (Math.max(a, b, c) < mn[k] - reach || Math.min(a, b, c) > mx[k] + reach) ok = false; } if (ok) near.push(i); }
+      near.forEach((i) => { if (K.has(key(T, i))) seeds.set(i, 1); });
+      if (!seeds.size) { const F = x.faces.map((i) => [i, normalOf(t, i * 9)[3]]).sort((a, b) => b[1] - a[1]).slice(0, 60), P = F.map(([i]) => [0, 1, 2].map((k) => (t[i * 9 + k] + t[i * 9 + 3 + k] + t[i * 9 + 6 + k]) / 3)); for (const lim of [reach * 0.02, reach]) { P.forEach((p) => { let b = lim, bi = -1; for (const i of near) { const d = d3(p, T, i * 9); if (d < b) { b = d; bi = i; } } if (bi >= 0) seeds.set(bi, (seeds.get(bi) || 0) + 1); }); if (seeds.size) break; } }
+      let S = pick.get(li); if (!S) pick.set(li, S = new Set()); seeds.forEach((_, i) => { if (S.has(i)) return; const q = pieceAt(full, li, i, false); (q ? q.faces : [i]).forEach((g) => S.add(g)); }); if (!S.size) pick.delete(li); });
+    if (!pick.size) return null; return deleteSel(full, full, [...pick].map(([layer, S]) => ({ layer, faces: [...S] }))); }
   function restore(model, removed) { const layers = model.layers.map((l, li) => { const r = removed[li]; if (!r) return l; const out = new Float32Array(l.tris.length + r.length); out.set(l.tris); out.set(r, l.tris.length);
       const nl = Object.assign({}, l, { tris: out, count: out.length / 9 }); nl.vol = Math.abs(volume(out)); return nl; }); return Object.assign({}, model, { layers, _pc: null }); }
 
@@ -667,9 +735,16 @@
       if (cut < 0) return null; const m = I.length; T.push([I[(cut + m - 1) % m], I[cut], I[(cut + 1) % m]]); I.splice(cut, 1); }
     if (I.length === 3) T.push(I); const got = T.reduce((s, q) => s + cr(q[0], q[1], q[2]) / 2, 0); return Math.abs(got - want) <= Math.abs(total) * 1e-6 + 1e-9 ? T : null; }
   /* a lid can meet an opening of a neighbour, so it runs again until nothing is left to close. changed = faces that were not in the file */
-  function repair(model, sel, scale) { let cur = model, closed = 0, sheets = 0, own = null; for (let k = 0; k < 5; k++) { const r = repairOnce(cur, sel, scale, own); if (!r) break; cur = r.model; own = r.own; closed += r.closed; sheets += r.sheets; } if (cur === model) return null;
+  function repair(model, sel, scale) { let cur = model, closed = 0, sheets = 0, own = null; for (let k = 0; k < 5; k++) { const r = repairOnce(cur, sel, scale, own); if (!r) break; cur = r.model; own = r.own; closed += r.closed; sheets += r.sheets; } if (cur === model) return null; cur = dropEmpty(cur, sel, own);
     const changed = []; sel.forEach((li) => { const a = model.layers[li], b = cur.layers[li]; if (!a || a === b) return; const key = (t, i) => t.subarray(i * 9, i * 9 + 9).join(), had = new Set(); for (let i = 0; i < a.tris.length / 9; i++) had.add(key(a.tris, i)); const faces = []; for (let i = 0; i < b.tris.length / 9; i++) if (!had.has(key(b.tris, i))) faces.push(i); changed.push({ layer: li, faces }); });
     return { model: cur, changed, closed, sheets }; }
+  /* two lids can land on each other (two hollow boxes side by side). nothing is between them, so they are not a body and are taken out. faces of the file are never touched */
+  function dropEmpty(model, sel, own) { const idx = sel.filter((i) => model.layers[i] && model.layers[i].tris.length), t = concat(idx.map((i) => model.layers[i])), nT = t.length / 9, mine = new Uint8Array(nT), base = []; let g = 0; idx.forEach((li) => { const n = model.layers[li].tris.length / 9, k = own && own.has(li) ? own.get(li) : n; base.push(g); mine.fill(1, g, g + k); g += n; });
+    const diag = Math.hypot(...bbox(t).size) || 1, ids = weld(t, Math.max(diag * 1e-6, 1e-9)).ids, M = 4294967296, ed = new Map(), par = new Int32Array(nT).map((_, i) => i), find = (x) => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
+    for (let i = 0; i < nT; i++) for (let j = 0; j < 3; j++) { const a = ids[i * 3 + j], b = ids[i * 3 + (j + 1) % 3]; if (a === b) continue; const e = a < b ? a * M + b : b * M + a, q = ed.get(e); if (q === undefined) ed.set(e, i); else { const x = find(q), y = find(i); if (x !== y) par[x] = y; } }
+    const S = new Map(); for (let i = 0; i < nT; i++) { const r = find(i); let q = S.get(r); if (q === undefined) S.set(r, q = { f: [], ok: true, n: null }); if (!q.ok) continue; if (mine[i]) { q.ok = false; q.f = []; continue; } const n = normalOf(t, i * 9); if (!q.n && n[3]) q.n = n; q.f.push(i); }
+    const gone = new Uint8Array(nT); let any = false; S.forEach((q) => { if (!q.ok || !q.n) return; const o = q.f[0] * 9, lim = Math.max(diag * 1e-6, 1e-9); for (const i of q.f) for (let k = 0; k < 9; k += 3) if (Math.abs((t[i * 9 + k] - t[o]) * q.n[0] + (t[i * 9 + k + 1] - t[o + 1]) * q.n[1] + (t[i * 9 + k + 2] - t[o + 2]) * q.n[2]) > lim) return; q.f.forEach((i) => { gone[i] = 1; }); any = true; }); if (!any) return model;
+    const layers = model.layers.slice(); idx.forEach((li, j) => { const T = model.layers[li].tris, n = T.length / 9, k = []; for (let i = 0; i < n; i++) if (!gone[base[j] + i]) k.push(i); if (k.length === n) return; const o = new Float32Array(k.length * 9); k.forEach((i, x) => o.set(T.subarray(i * 9, i * 9 + 9), x * 9)); layers[li] = Object.assign({}, model.layers[li], { tris: o, count: k.length, vol: Math.abs(volume(o)) }); }); return Object.assign({}, model, { layers, _pc: null }); }
   function repairOnce(model, sel, scale, own) { /* own: layer -> how many of its first faces come from the file. faces that the repair added are never thickened again */
     const f = UNIT_MM[model.units] || 1, need = MIN_WALL * 1.04 * scale, idx = sel.filter((i) => model.layers[i] && model.layers[i].tris.length), t = concat(idx.map((i) => model.layers[i])); if (!t.length) return null; if (f !== 1) for (let i = 0; i < t.length; i++) t[i] *= f;
     const nT = t.length / 9, lay = new Int32Array(nT), base = {}; { let a = 0; idx.forEach((li) => { const n = model.layers[li].tris.length / 9; base[li] = a; lay.fill(li, a, a + n); a += n; }); }
@@ -684,7 +759,7 @@
       /* the side that is seen stays where it was drawn: the top of a roof, the outside of a wall. all the thickness goes to the other side */
       let sg = 0; T.forEach((q) => { const n = cross(sub(pos[q[1]], pos[q[0]]), sub(pos[q[2]], pos[q[0]])), p = pos[q[0]]; sg += Math.abs(n[2]) > 0.3 * len(n) ? n[2] * 3 : ((p[0] - mid[0]) * n[0] + (p[1] - mid[1]) * n[1]) / diag; }); if (T.some((q) => pos[q[0]][2] - mid[2] > need * 0.2 || pos[q[1]][2] - mid[2] > need * 0.2) === false) sg = -sg; if (sg < 0) T = T.map((q) => [q[0], q[2], q[1]]), vn.forEach((L) => { for (let k = 0; k < L.length; k++) L[k] = [-L[k][0], -L[k][1], -L[k][2]]; }), es.forEach((g) => { for (let k = 0; k < g.length; k++) g[k] = [g[k][1], g[k][0]]; });
       const h = need, up = new Map(), dn = new Map(); vn.forEach((L, v) => { const d = [0, 0, 0]; for (let k = 0; k < (L.length > 1 ? 40 : 1); k++) L.forEach((n) => { const r = h - dot(d, n); d[0] += r * n[0]; d[1] += r * n[1]; d[2] += r * n[2]; }); const m = len(d); if (m > h * 2.5) for (let k = 0; k < 3; k++) d[k] *= h * 2.5 / m; const p = pos[v]; /* 0.003 mm in print from the drawn surface, so the new solid is not glued to a neighbour that ends on the same line */ up.set(v, [p[0] - d[0] * 0.003, p[1] - d[1] * 0.003, p[2] - d[2] * 0.003]); dn.set(v, [p[0] - d[0], p[1] - d[1], p[2] - d[2]]); });
-      T.forEach((q) => { if (!up.has(q[0]) || !up.has(q[1]) || !up.has(q[2])) return; put(li, up.get(q[0]), up.get(q[1]), up.get(q[2])); put(li, dn.get(q[0]), dn.get(q[2]), dn.get(q[1])); }); es.forEach((g) => { if (g.length !== 1) return; const [a, b] = g[0]; put(li, dn.get(a), dn.get(b), up.get(b)); put(li, dn.get(a), up.get(b), up.get(a)); }); };
+      T.forEach((q) => { if (!up.has(q[0]) || !up.has(q[1]) || !up.has(q[2])) return; put(li, up.get(q[0]), up.get(q[1]), up.get(q[2])); put(li, dn.get(q[0]), dn.get(q[2]), dn.get(q[1])); }); es.forEach((g) => { if (!(g.length % 2)) return; /* faces that lie on each other share an edge three times: it still needs its side */ let g0 = g[0]; if (g.length > 1) { const fw = g.filter((q) => q[0] === g[0][0]).length; if (fw * 2 < g.length) g0 = [g0[1], g0[0]]; } const [a, b] = g0; put(li, dn.get(a), dn.get(b), up.get(b)); put(li, dn.get(a), up.get(b), up.get(a)); }); };
     const mid = (() => { const b = bbox(t); return [(b.mn[0] + b.mx[0]) / 2, (b.mn[1] + b.mx[1]) / 2, b.mn[2]]; })(); const caps = []; /* openings to close: {loop, n, d, li} */
     sh.forEach((s) => { const li = lay[s.f[0]]; let nm = null, big = 0; s.f.forEach((i) => { const n = fn(i), l = len(n); if (l > big) { big = l; nm = [n[0] / l, n[1] / l, n[2] / l]; } }); if (!nm) return; const p0 = pos[ids[s.f[0] * 3]], ft = Math.max(diag * 1e-7, 0.05), flat = s.f.every((i) => [0, 1, 2].every((j) => Math.abs(dot(sub(pos[ids[i * 3 + j]], p0), nm)) <= ft)); if (!flat && !s.open.length) return; const lidsOnly = !!own && s.f.some((i) => i - base[lay[i]] >= (own.has(lay[i]) ? own.get(lay[i]) : Infinity)); if (flat && lidsOnly) return;
       /* a body that is almost closed (its open edges are short next to its surface) is a solid with cracks: only the openings are closed, it is never turned into sheets */
@@ -697,7 +772,9 @@
       const info = loops.map((L) => { const n = [0, 0, 0], c = [0, 0, 0]; let per = 0; L.forEach((v, i) => { const a = pos[v], b = pos[L[(i + 1) % L.length]]; n[0] += (a[1] - b[1]) * (a[2] + b[2]); n[1] += (a[2] - b[2]) * (a[0] + b[0]); n[2] += (a[0] - b[0]) * (a[1] + b[1]); per += len(sub(a, b)); for (let k = 0; k < 3; k++) c[k] += a[k] / L.length; }); const l = len(n), u = l > per * per * 1e-9 ? [n[0] / l, n[1] / l, n[2] / l] : null; let dev = 0; if (u) L.forEach((v) => { dev = Math.max(dev, Math.abs(dot(sub(pos[v], c), u))); }); return { L, u, c, per, dev, size: per / 2 }; });
       const lid = (q) => !q.u || q.dev < Math.max(0.03 * scale, 0.02 * q.size) || q.size < 0.35 * ext;
       if (solidish) { info.filter(lid).forEach((q) => caps.push(Object.assign(q, { li }))); left += info.filter((q) => !lid(q)).length; return; }
-      if (!bad && info.length && info.every(lid)) { info.forEach((q) => caps.push(Object.assign(q, { li }))); return; }
+      /* a gently curved surface (a terrain, a vault) has an almost flat outline too, but a lid would lie inside the surface itself. it gets a lid only if there is real depth behind it */
+      const deep = () => { const q = info.slice().sort((a, b) => b.size - a.size)[0]; if (!q || !q.u) return true; let A = 0, pos1 = 0, neg = 0, la = 0; q.L.forEach((v, i) => { const c = cross(sub(pos[v], q.c), sub(pos[q.L[(i + 1) % q.L.length]], q.c)); la += dot(c, q.u) / 2; }); s.f.forEach((i) => { const a = len(fn(i)) / 2, p = [0, 1, 2].map((k) => (pos[ids[i * 3]][k] + pos[ids[i * 3 + 1]][k] + pos[ids[i * 3 + 2]][k]) / 3), d = dot(sub(p, q.c), q.u); A += a; if (d > need * 0.9) pos1 += a; else if (d < -need * 0.9) neg += a; }); return A > Math.abs(la) * 1.5 || Math.max(pos1, neg) > A * 0.8; };
+      if (!bad && info.length && info.every(lid) && deep()) { info.forEach((q) => caps.push(Object.assign(q, { li }))); return; }
       /* an open sheet: folded or curved. keep it as a sheet and give it thickness */
       const T = s.f.map((i) => [ids[i * 3], ids[i * 3 + 1], ids[i * 3 + 2]]); if (!s.over) { /* same direction for all faces */ const at = new Map(); s.f.forEach((g, k) => at.set(g, k)); const seen = new Uint8Array(T.length), st = [0]; seen[0] = 1; let twist = false; while (st.length) { const k = st.pop(), q = T[k]; for (let j = 0; j < 3; j++) { const a = q[j], b = q[(j + 1) % 3], g = ed.get(ek(a, b)); if (g.length !== 2) continue; const m = at.get(g[0] === s.f[k] ? g[1] : g[0]), r = T[m], same = [0, 1, 2].some((x) => r[x] === a && r[(x + 1) % 3] === b); if (!seen[m]) { seen[m] = 1; if (same) T[m] = [r[0], r[2], r[1]]; st.push(m); } else if (same) twist = true; } }
         if (!twist) { s.f.forEach((i) => { drop[i] = 1; }); slab(T, li); sheets++; return; } }
@@ -781,7 +858,7 @@
       return { model: m, an, tp, move: th ? th.maxMove : 0, pieces: th ? th.pieces : 0, closed: rp ? rp.closed : 0, sheets: rp ? rp.sheets : 0, hl: trisOf(m, [...mark].map(([layer, s]) => ({ layer, faces: [...s].filter((f) => f < m.layers[layer].tris.length / 9) }))) };
     },
     bodies,
-    overhangs, crop, mainCluster, orient, turn, turnModel, floating, removeTris, pieceAt, trisOf, deleteSel, restore, thinPieces, thicken, thinParts, solidMesh, seen, repair,
+    overhangs, crop, mainCluster, orient, turn, turnModel, floating, removeTris, pieceAt, trisOf, deleteSel, deleteFrom, restore, thinPieces, thicken, thinParts, solidMesh, seen, repair,
     UNIT_MM,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = E; else root.MASSAEngine = E;
