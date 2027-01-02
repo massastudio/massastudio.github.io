@@ -67,6 +67,12 @@
     by.forEach((L) => { const A0 = Math.max(...L.map((b) => b.full)), main = (b) => b.full >= Math.min(0.4 * A0, A0) && (b.full >= 60 || A0 < 60), n = new Set(L.filter(main).map((b) => b.grp)).size; L.forEach((b) => { b.regN = n; b.small = !main(b); }); });
     return P.length; }
 
+  /* municipal data, one record for one building. polys: [{r: outer ring [lng,lat], ...}], pts: [{p: [lng,lat], ...}]. b.city = the record that covers most of the footprint */
+  function city(B, polys, pts, fr) { const box = (r) => { const q = [1e9, 1e9, -1e9, -1e9]; r.forEach((c) => { q[0] = Math.min(q[0], c[0]); q[1] = Math.min(q[1], c[1]); q[2] = Math.max(q[2], c[0]); q[3] = Math.max(q[3], c[1]); }); return q; }, P = polys.map((d) => { const o = d.r.map((c) => fr.to(c[0], c[1])); return { d, o, q: box(o) }; }), T = pts.map((d) => ({ d, p: fr.to(d.p[0], d.p[1]) })); let n = 0;
+    B.forEach((b) => { b.city = null; const q = box(b.o), s = []; for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const c = [q[0] + (q[2] - q[0]) * (i + 0.5) / 9, q[1] + (q[3] - q[1]) * (j + 0.5) / 9]; if (inRing(c, b.o)) s.push(c); } if (!s.length) return;
+      let best = null, m = 0; P.forEach((x) => { if (x.q[0] > q[2] || x.q[2] < q[0] || x.q[1] > q[3] || x.q[3] < q[1]) return; const k = s.filter((c) => inRing(c, x.o)).length; if (k > m) { m = k; best = x.d; } }); if (best && m >= s.length * 0.4) b.city = best;
+      if (!b.city) T.forEach((x) => { if (x.p[0] >= q[0] && x.p[0] <= q[2] && x.p[1] >= q[1] && x.p[1] <= q[3] && inRing(x.p, b.o) && (!b.city || x.d.f > b.city.f)) b.city = x.d; }); if (b.city) n++; }); return n; }
+
   /* ---- ground ---- */
   function heightGrid(px, z, x0, y0, w, h) { /* px: Float32 heights of w*h pixels, top-left at tile x0,y0 (256 px a tile) */
     return (lng, lat) => { const X = Math.max(0, Math.min(w - 1.001, (tileX(lng, z) - x0) * 256 - 0.5)), Y = Math.max(0, Math.min(h - 1.001, (tileY(lat, z) - y0) * 256 - 0.5)), i = Math.floor(X), j = Math.floor(Y), a = X - i, b = Y - j; return (px[j * w + i] * (1 - a) + px[j * w + i + 1] * a) * (1 - b) + (px[(j + 1) * w + i] * (1 - a) + px[(j + 1) * w + i + 1] * a) * b; }; }
@@ -105,12 +111,25 @@
     return { tris: Float32Array.from(T), road: S.length ? Float32Array.from(S) : null, at, relief: mx - mn }; }
 
   /* a closed block that stands on the slope: the floor goes into the ground, the roof is flat */
-  function block(b, height, at, tri, drop) { let lo = 1e9, hi = -1e9, s = 0; b.o.forEach((p) => { const z = at(p[0], p[1]); lo = Math.min(lo, z); hi = Math.max(hi, z); s += z; });
+  /* windows on one wall. L: length of the wall, fh: height of a floor. p: {n: windows in a floor, w, h: size, s: sill above the floor}, all in metres, as the student measured them.
+     a window has to print: at least 1 mm wide and high, with 0.8 mm of wall between two windows. returns what is wrong, or null */
+  function winBad(L, fh, p, scale) { const mm = (v) => v * 1000 / scale, pitch = L / p.n; if (mm(p.w) < 0.995) return { k: 'w', v: mm(p.w) }; if (mm(p.h) < 0.995) return { k: 'h', v: mm(p.h) }; if (mm(pitch - p.w) < 0.795) return { k: 'gap', v: mm(pitch - p.w) }; if (p.s + p.h > fh + 1e-9 || mm(fh - p.h) < 0.595) return { k: 'fh' }; return null; }
+  function wall(t, a, c, bot, top, W) { const L = Math.hypot(c[0] - a[0], c[1] - a[1]), ux = (c[0] - a[0]) / L, uy = (c[1] - a[1]) / L, P = (x, z, d) => [a[0] + ux * x - uy * (d || 0), a[1] + uy * x + ux * (d || 0), z], put = (...q) => q.forEach((v) => t.push(v[0], v[1], v[2])), quad = (p, q, r, s) => put(p, q, r, p, r, s);
+    const X = [], Z = [], row = []; for (let i = 0; i < W.n; i++) { const m = (i + 0.5) * L / W.n; X.push(m - W.w / 2, m + W.w / 2); } for (let k = 0; k < W.floors; k++) { const z = W.base + k * W.fh + W.s; if (z > bot + 0.05 && z + W.h < top - 1e-3) { Z.push(z, z + W.h); row.push(k); } }
+    if (!Z.length) { quad(P(0, bot), P(L, bot), P(L, top), P(0, top)); return 0; } let made = 0; const nx = X.length - 1, nz = Z.length - 1;
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x0 = X[i], x1 = X[i + 1], z0 = Z[j], z1 = Z[j + 1]; const g = Math.max(W.at(...P(x0, 0)), W.at(...P(x1, 0))); if (i % 2 || j % 2 || z0 < g + 0.05) { quad(P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)); continue; } made++; const d = W.d;
+        quad(P(x0, z0, d), P(x1, z0, d), P(x1, z1, d), P(x0, z1, d)); quad(P(x0, z0), P(x1, z0), P(x1, z0, d), P(x0, z0, d)); quad(P(x1, z0), P(x1, z1), P(x1, z1, d), P(x1, z0, d)); quad(P(x1, z1), P(x0, z1), P(x0, z1, d), P(x1, z1, d)); quad(P(x0, z1), P(x0, z0), P(x0, z0, d), P(x0, z1, d)); }
+    /* the rest of the wall: from its four corners to the grid. no point is added on the edges of the wall, so the next wall and the roof still meet it exactly */
+    const bl = P(0, bot), br = P(L, bot), tr = P(L, top), tl = P(0, top), zb = Z[0], zt = Z[nz], xl = X[0], xr = X[nx];
+    put(bl, br, P(xr, zb)); for (let i = nx; i > 0; i--) put(bl, P(X[i], zb), P(X[i - 1], zb)); put(br, tr, P(xr, zt)); for (let j = nz; j > 0; j--) put(br, P(xr, Z[j]), P(xr, Z[j - 1]));
+    put(tr, tl, P(xl, zt)); for (let i = 0; i < nx; i++) put(tr, P(X[i], zt), P(X[i + 1], zt)); put(tl, bl, P(xl, zb)); for (let j = 0; j < nz; j++) put(tl, P(xl, Z[j]), P(xl, Z[j + 1])); return made; }
+
+  function block(b, height, at, tri, drop, win) { let lo = 1e9, hi = -1e9, s = 0; b.o.forEach((p) => { const z = at(p[0], p[1]); lo = Math.min(lo, z); hi = Math.max(hi, z); s += z; });
     const top = Math.max(s / b.o.length + height, hi + Math.min(2, height)), bot = Math.max(0.2, lo - (drop || 1.5)), t = []; let hs = b.h, pts, f; const okTri = () => { pts = [].concat(b.o, ...hs); f = tri(b.o, hs); const want = Math.abs(area(b.o)) - hs.reduce((q, r) => q + Math.abs(area(r)), 0), got = f.reduce((q, [i, j, k]) => q + Math.abs(area([pts[i], pts[j], pts[k]])), 0); return f.length === pts.length + 2 * hs.length - 2 && Math.abs(got - want) < 0.01 * want + 0.01; };
     if (!okTri() && hs.length) { hs = []; okTri(); } /* a courtyard that cannot be cut cleanly is filled */
     f.forEach(([i, j, k]) => { const A = pts[i], B = pts[j], C = pts[k], up = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]) > 0, q = up ? [A, B, C] : [A, C, B]; q.forEach((p) => t.push(p[0], p[1], top)); [q[0], q[2], q[1]].forEach((p) => t.push(p[0], p[1], bot)); });
-    [b.o].concat(hs).forEach((r) => r.forEach((a, i) => { const c = r[(i + 1) % r.length]; t.push(a[0], a[1], bot, c[0], c[1], bot, c[0], c[1], top, a[0], a[1], bot, c[0], c[1], top, a[0], a[1], top); }));
+    [b.o].concat(hs).forEach((r, ri) => r.forEach((a, i) => { const c = r[(i + 1) % r.length], w = !ri && win && win.on && win.on[i]; if (w) { win.made = (win.made || 0) + wall(t, a, c, bot, top, { n: w.n, w: w.w, h: w.h, s: w.s, floors: win.floors, fh: win.fh, base: top - win.floors * win.fh, d: win.d, at }); return; } t.push(a[0], a[1], bot, c[0], c[1], bot, c[0], c[1], top, a[0], a[1], bot, c[0], c[1], top, a[0], a[1], top); }));
     return new Float32Array(t); }
 
-  const E = { tileX, tileY, lngOf, latOf, frame, tilesFor, readTile, buildings, floors, roads, heightGrid, ground, block, area, inRing }; if (typeof module !== 'undefined' && module.exports) module.exports = E; else root.MASSASite = E;
+  const E = { tileX, tileY, lngOf, latOf, frame, tilesFor, readTile, buildings, floors, city, winBad, width, roads, heightGrid, ground, block, area, inRing }; if (typeof module !== 'undefined' && module.exports) module.exports = E; else root.MASSASite = E;
 })(typeof window !== 'undefined' ? window : this);
