@@ -86,6 +86,18 @@
       'Metadata/project_settings.config': enc.encode(JSON.stringify(settings(o.cfg, o.hex, pieces.map((p) => p.at.tower)), null, 1)) },
       info: { plates: pieces.length, parts: pieces.map((p) => ({ size: p.size.map((v) => Math.round(v * 10) / 10), colors: p.n, turn: p.at.turn, tower: p.at.tower ? [p.at.tower.x, p.at.tower.y, p.at.tower.side].map((v) => Math.round(v * 10) / 10) : null })) } };
   }
-  const API = { build, place, settings };
+  /* a print file of the old kind (one uncut model, no tower place), sent from a page that was opened before the site was updated. returns the new kind, or null.
+     F = fflate, ax = the cut the student saw, hexOf(colour) */
+  async function fromOld(E, F, u8, o) {
+    const z = F.unzipSync(u8, { filter: (f) => f.name === '3D/3dmodel.model' || f.name === 'Metadata/project_settings.config' }); if (z['Metadata/project_settings.config'] || !z['3D/3dmodel.model']) return null;
+    const x = new TextDecoder().decode(z['3D/3dmodel.model']), cols = [], bodies = []; let at = 0;
+    const nums = (s, a, e, n, keys) => { const r = []; let i = a; while (true) { i = s.indexOf(keys[0], i); if (i < 0 || i >= e) break; for (const k of keys) { i = s.indexOf(k, i) + k.length; r.push(+s.slice(i, s.indexOf('"', i))); } } return r; };
+    while ((at = x.indexOf('<object ', at)) >= 0) { const h = x.slice(at, x.indexOf('>', at)), end = x.indexOf('</object>', at), m = /name="([^"]*)"/.exec(h), c = m && /^body_\d+_([a-zA-Z0-9]+)/.exec(m[1]), vt = x.indexOf('</vertices>', at); if (!c || vt < 0 || vt > end) return null;
+      if (!cols.includes(c[1])) cols.push(c[1]); const v = nums(x, at, vt, 3, [' x="', ' y="', ' z="']), t = nums(x, vt, end, 3, [' v1="', ' v2="', ' v3="']), q = new Float32Array(t.length * 3); t.forEach((p, i) => { q[i * 3] = v[p * 3]; q[i * 3 + 1] = v[p * 3 + 1]; q[i * 3 + 2] = v[p * 3 + 2]; });
+      bodies.push({ name: m[1], ci: cols.indexOf(c[1]), tris: q }); at = end; await new Promise((r) => setTimeout(r, 0)); }
+    if (!bodies.length) return null; const b = o.ax, T = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) T.push([b[0] + i, b[1] + j, b[2]]); T.sort((p, q) => p[0] * p[1] - q[0] * q[1]);
+    for (const ax of T) { const r = await build(E, { bodies, hex: cols.map(o.hexOf), ax, scale: 1, units: 'mm', title: o.title, cfg: o.cfg }); if (r) return r; } return null;
+  }
+  const API = { build, place, settings, fromOld };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.MASSAPlate = API;
 })(typeof self !== 'undefined' ? self : this);

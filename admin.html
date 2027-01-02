@@ -150,7 +150,7 @@ async function load(){
     sb.from('settings').select('*'),
     sb.from('textures').select('*').order('sort')]);
   if(o.error){ toast('שגיאה בטעינת ההזמנות'); console.error(o.error) }
-  S.orders = o.data||[]; S.colors = c.data||[]; S.textures = x.data||[]; S.settings = Object.fromEntries((s.data||[]).map(r=>[r.key,r.value]));
+  S.orders = o.data||[]; S.orders.forEach(x=>{if(PRN[x.id]&&x.spec&&!x.spec.print)x.spec.print=PRN[x.id].info}); S.colors = c.data||[]; S.textures = x.data||[]; S.settings = Object.fromEntries((s.data||[]).map(r=>[r.key,r.value]));
   if(S.tab==='people') loadPeople();
   render();
 }
@@ -203,6 +203,11 @@ function infForm(o){const f=infUsed(o);return `<form id="iform" data-oid="${o.id
 /* איך לחתוך, ולמה. נשמר עם ההזמנה */
 const planT=p=>{if(!p||!p.ax)return '';const c=v=>(Math.round(v)/10).toFixed(1),A=['X','Y','Z'].map((x,i)=>p.ax[i]>1?`ל-${p.ax[i]} לאורך ${x}`:'').filter(Boolean);return A.length?`</p><p>חותכים ${A.join(', ו')}, שווה בשווה. כל חלק: <bdi>${p.size.map((v,i)=>c(v/p.ax[i])).join(' × ')}</bdi> ס״מ.${p.tower?' הגודל הזה משאיר מקום למגדל הצבעים ליד כל חלק.':''}`:''};
 const towT=(o,n)=>{if(n<2)return '';const t=o.spec&&o.spec.est&&o.spec.est.plan&&o.spec.est.plan.tower;return `<p class="tip">מגדל הצבעים (Prime tower) נשאר מופעל${t?`, ותופס כ-${Math.round(t.side/10)} × ${Math.round(t.side/10)} ס״מ`:''}. ${o.spec&&o.spec.print?'המקום שלו כבר נקבע בכל משטח, ולא צריך להזיז כלום.':'בקובץ הזה כל קיר הוא אובייקט נפרד: לפני החיתוך מסמנים הכול (Ctrl+A), לחיצה ימנית ו-Assemble. רק אחר כך חותכים ולוחצים Arrange. בלי זה המודל מתפזר. צבע שטעון ב-Auxiliary לא מגיע ל-2 הס״מ השמאליים של המשטח.'}</p>`};
+/* קובץ הדפסה ישן (מדף שנפתח לפני עדכון האתר) נחתך כאן בהורדה ומקבל מקום למגדל הצבעים */
+const PRN={},addJs=(src,n)=>window[n]?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error(src));document.head.appendChild(s)});
+async function newPrint(o,u8){const sp=o.spec||{},P=sp.est&&sp.est.plan;if(sp.print)return null;if(!P||!Array.isArray(P.ax)||P.ax.length!==3)return null;await addJs('engine.js?v=49','MASSAEngine');await addJs('plate.js?v=2','MASSAPlate');const r=await fetch('x2d.json?v=1');if(!r.ok)throw new Error('x2d');
+  const q=await MASSAPlate.fromOld(MASSAEngine,fflate,u8,{ax:P.ax,title:`MASSA ${o.id} 1:${o.scale}`,cfg:await r.json(),hexOf:c=>{const k=colorOf(c),h=k&&String(k.hex).toUpperCase();return /^#[0-9A-F]{6}$/.test(h)?h:'#888888'}});if(!q)return null;
+  const z=await new Promise((ok,no)=>fflate.zip(q.files,{level:6},(e,d)=>e?no(e):ok(d)));PRN[o.id]={info:q.info,z};sp.print=q.info;return z}
 function steps(o){const sp=o.spec||{},L=[],ok=!!o.print_file_path,cols=usedColors(o),nm=id=>{const c=colorOf(id);return c?c.name:id},sw=id=>{const c=colorOf(id);return `<span class="sw" style="background:${c?c.hex:'#ccc'}"></span>`},
   dl=`<button class="btn" data-pfile="${o.id}">הורדת קובץ ההדפסה</button>`;
   if(sp.fix==='team'&&sp.fix_manual){const fl=sp.fix_list||[],all=!fl.length,has=w=>all||fl.some(x=>x.includes(w)),mm=o.scale||1,min=mm>=10?`${Math.round(mm)/10} ס״מ`:`${mm} מ״מ`,card=(h,p)=>`<div class="fixc"><b>${h}</b>${p}</div>`,rh=has('דק')||has('בלי עובי');
@@ -518,7 +523,8 @@ document.addEventListener('click', async e=>{
   if(d.step!==undefined){ S.inf=null; S.step=+d.step; return render() }
   if(d.done){ const o=S.orders.find(x=>x.id===S.open); if(!o) return; const k='s_'+d.done, ch={...(o.prep_checks||{})}; ch[k]=!ch[k]; t.disabled=true; const {error}=await sb.from('orders').update({prep_checks:ch}).eq('id',o.id); if(error){ t.disabled=false; return toast('לא נשמר') } o.prep_checks=ch; S.step=null; return render() }
   if(d.pfile){ const o=S.orders.find(x=>x.id===+d.pfile); toast('מורידים את הקובץ…'); const {data,error}=await sb.storage.from('models').download(o.print_file_path); if(error) return toast('הקובץ לא נמצא');
-    const gz=/\.gz$/.test(o.print_file_path), raw=gz?fflate.gunzipSync(new Uint8Array(await data.arrayBuffer())):data; const u=URL.createObjectURL(raw instanceof Blob?raw:new Blob([raw])); const a=document.createElement('a'); a.href=u; a.download=`order-${o.id}_1-${o.scale||1}.${gz?'obj':'3mf'}`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); return }
+    const gz=/\.gz$/.test(o.print_file_path), raw0=gz?fflate.gunzipSync(new Uint8Array(await data.arrayBuffer())):data;let raw=raw0;if(!gz){try{const had=o.spec&&o.spec.print;if(PRN[o.id])raw=new Blob([PRN[o.id].z]);else if(!had){toast('מכינים מקום למגדל הצבעים…');const n=await newPrint(o,new Uint8Array(await data.arrayBuffer()));if(n){raw=new Blob([n]);render()}else if(usedColors(o).length>1)toast('לא נמצא מקום למגדל הצבעים. צריך לחתוך ידנית')}}catch(e){console.error(e);toast('הקובץ ירד בלי חיתוך ובלי מקום למגדל. צריך לחתוך ידנית')}}
+    const u=URL.createObjectURL(raw instanceof Blob?raw:new Blob([raw])); const a=document.createElement('a'); a.href=u; a.download=`order-${o.id}_1-${o.scale||1}.${gz?'obj':'3mf'}`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); return }
   if(d.file){ const o=S.orders.find(x=>x.id===+d.file);
     if(/\.gz$/.test(o.file_path)){ toast('מורידים את הקובץ…'); const {data,error}=await sb.storage.from('models').download(o.file_path); if(error) return toast('הקובץ לא נמצא');
       const raw=fflate.gunzipSync(new Uint8Array(await data.arrayBuffer())); const u=URL.createObjectURL(new Blob([raw])); const a=document.createElement('a'); a.href=u; a.download=o.file_name||('order-'+o.id); document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); return }
