@@ -260,8 +260,8 @@ function runHero(){cancelAnimationFrame(raf);const el=B.querySelector('.h2');if(
 function bb(model,sel){const mn=[1/0,1/0,1/0],mx=[-1/0,-1/0,-1/0];(sel&&sel.length?sel:model.layers.map((_,i)=>i)).forEach(i=>{const t=model.layers[i]&&model.layers[i].tris;if(!t)return;for(let j=0;j<t.length;j+=3)for(let d=0;d<3;d++){const v=t[j+d];if(v<mn[d])mn[d]=v;if(v>mx[d])mx[d]=v}});return isFinite(mn[0])?{mn,mx}:null}
 
 function capHTML(){const a=S.a;if(!a.model)return '';const f=UNIT(a.model),b=bb(a.model,a.sel);if(!b)return `<b>${esc(a.file)}</b>`;
- const off=a.an&&a.bkey&&a.hid&&Object.values(a.hid).some(Boolean),mm=off?H.aEst().size:[0,1,2].map(d=>(b.mx[d]-b.mn[d])*f/a.scale),fits=mm[0]<=256&&mm[1]<=256&&mm[2]<=256;
- return `<b>${esc(a.file)}</b><span>1:${a.scale}</span><span>בהדפסה: ${mm.map(v=>(v/10).toFixed(1)).join(' × ')} ס״מ</span><span class="dk-fit ${fits?'ok':'no'}">${fits?'נכנס במשטח':'גדול מהמשטח, יחולק לחלקים'}</span>`}
+ const off=a.an&&a.bkey&&a.hid&&Object.values(a.hid).some(Boolean),mm=off?H.aEst().size:[0,1,2].map(d=>(b.mx[d]-b.mn[d])*f/a.scale),P=a.an?H.cutPlan(a,a.scale):null,fits=P?P.parts===1:mm[0]<=256&&mm[1]<=256&&mm[2]<=256;
+ return `<b>${esc(a.file)}</b><span>1:${a.scale}</span><span>בהדפסה: ${mm.map(v=>(v/10).toFixed(1)).join(' × ')} ס״מ</span><span class="dk-fit ${fits?'ok':'no'}">${fits?(P&&P.tower?'נכנס במשטח, עם מגדל הצבעים':'נכנס במשטח'):P?`יחולק ל-${P.parts} חלקים`:'גדול מהמשטח, יחולק לחלקים'}</span>`}
 function bedOv(){const a=S.a,f=UNIT(a.model),b=bb(a.model,a.sel);if(!b)return null;return {w:256*a.scale,cx:(b.mn[0]+b.mx[0])/2*f,cy:(b.mn[1]+b.mx[1])/2*f,z:b.mn[2]*f}}
 /* מסכי ההזמנה מציירים את המודל בתצוגה קטנה בפאנל. במחשב התצוגה עוברת לאזור הרחב, עם כל הכלים שלה (בחירה, חיתוך, סימון מגרש) */
 function stageEl(){let v=B.querySelector('#dkv');if(!v){B.innerHTML=`<div class="dk-stage"><div class="dk-view" id="dkv" role="img" aria-label="המודל"></div></div><div class="dk-cap"></div>`;v=B.querySelector('#dkv')}vkey='screen';return v}

@@ -12,7 +12,7 @@ const TLV={box:[34.735,32.025,34.86,32.15],url:'https://gisn.tel-aviv.gov.il/arc
  BR7={box:[34.74,31.2,34.83,31.29],url:'https://data.gov.il/dataset/f3f8a529-8336-4eb1-8c33-b7d0933bc9fb/resource/676cfeb1-d257-4870-9d93-26c1aeced98b/download/buildings.csv',name:'עיריית באר שבע',link:'https://data.gov.il/dataset/f3f8a529-8336-4eb1-8c33-b7d0933bc9fb'};
 const BOX=[34.2,29.45,35.95,33.4];
 const T=S.site={all:2,wf:{n:'',w:'',h:'',s:''},we:null,we2:'',wo:false,lng:34.9985,lat:32.8085,bearing:0,scale:1000,w:240,h:240,topo:true,road:true,name:'הדר',B:null,busy:'',err:'',sel:null,ver:0,floors:null,q:'',hits:null};
-const PLATE=240,MAXM=2500,MINM=30,hx=()=>T.w/2,hy=()=>T.h/2,mmOf=v=>v*1000/T.scale,cells=()=>[Math.max(1,Math.ceil(mmOf(T.w)/PLATE-1e-6)),Math.max(1,Math.ceil(mmOf(T.h)/PLATE-1e-6))],partsN=()=>cells()[0]*cells()[1],partsT=()=>partsN()>1?`יחולק ל-${partsN()} חלקים`:'מודפס בחלק אחד';
+const PLATE=240,MAXM=2500,MINM=30,hx=()=>T.w/2,hy=()=>T.h/2,mmOf=v=>v*1000/T.scale,cells=()=>[Math.max(1,Math.ceil(mmOf(T.w)/PLATE-1e-6)),Math.max(1,Math.ceil(mmOf(T.h)/PLATE-1e-6))],partsN=()=>cells()[0]*cells()[1],partsT=()=>partsN()>1?`יחולק ל-${partsN()} חלקים`:MASSAEngine.towerFit(mmOf(T.w),mmOf(T.h),2,60)?'מודפס בחלק אחד':'מודפס בחלק אחד בצבע אחד. בכמה צבעים יחולק, או קטן יותר';
 const cm=v=>(Math.round(v*10)/10)+'';
 
 /* ---------- מפה ---------- */
@@ -158,7 +158,7 @@ const title=()=>`${T.name} 1:${T.scale}`;
 function use(){est();const m=model(),a=S.a,o=[];let n=1;m.layers.forEach((l,i)=>{o.push('o '+({'קרקע':'ground','רחובות':'streets'}[l.name]||'buildings'));const t=l.tris;for(let k=0;k<t.length;k+=3)o.push('v '+t[k].toFixed(3)+' '+t[k+1].toFixed(3)+' '+t[k+2].toFixed(3));for(let k=0;k<t.length/9;k++,n+=3)o.push('f '+n+' '+(n+1)+' '+(n+2))});
  const buf=new TextEncoder().encode('# (c) OpenStreetMap contributors, ODbL. metres\n'+o.join('\n'));a.cropK=(a.cropK||0)+1;m.cropK=a.cropK;const keep=a.site&&a.site.key===T.ver?a.look:null;
  if(!T.an.skin)try{T.an.skin=MASSAEngine.skin(m,m.layers.map((_,i)=>i))}catch(e){console.error(e)}
- Object.assign(a,{file:T.name+' · 1:'+T.scale,size:buf.length,kind:'אתר',up:100,err:null,buf:buf.buffer,src:new Blob([buf]),server:false,parsing:false,model:m,model0:m,sel:m.layers.map((_,i)=>i),crop:null,cl:undefined,cropUI:false,crect:null,cshape:null,an:T.an,float:null,anErr:false,checked:true,shown:true,fix:null,fixed:null,fixManual:false,scale:T.scale,scaleSet:true,layersF:false,delStack:[],rot:0,rotC:null,ori:null,rotMan:false,rotKey:null,csel:[],clean:false,resume:null,plotMode:'whole',shape:null,rect:null,alts:[],shHist:{},ptSel:null,
+ Object.assign(a,{file:T.name+' · 1:'+T.scale,size:buf.length,kind:'אתר',up:100,err:null,buf:buf.buffer,src:new Blob([buf]),server:false,parsing:false,model:m,model0:m,sel:m.layers.map((_,i)=>i),crop:null,base:null,cl:undefined,cropUI:false,crect:null,cshape:null,an:T.an,float:null,anErr:false,checked:true,shown:true,fix:null,fixed:null,fixManual:false,scale:T.scale,scaleSet:true,layersF:false,delStack:[],rot:0,rotC:null,ori:null,rotMan:false,rotKey:null,csel:[],clean:false,resume:null,plotMode:'whole',shape:null,rect:null,alts:[],shHist:{},ptSel:null,
   site:{key:T.ver,file:T.name+' · 1:'+T.scale,name:T.name,lng:+T.lng.toFixed(6),lat:+T.lat.toFixed(6),bearing:+T.bearing.toFixed(1),scale:T.scale,w:T.w,h:T.h,parts:partsN(),topo:T.topo&&!!T.hAt,roads:T.road,buildings:cnt(build()),guessed:cnt(opens())}});
  a.bkey=null;H.go('a_color')}
 
