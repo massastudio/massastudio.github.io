@@ -805,6 +805,13 @@
   const TOW = { prime: 45, change: 10 * Math.PI * 1.75 * 1.75 / 4, layer: 0.12, gap: 1.5, rib: 8, clear: 3, edge: 3, X: 256 - 20.5, Y: 256 }; /* the second nozzle does not reach the first 20.5 mm of X */
   function towerSize(n, h) { if (n < 2) return null; const P = [[5, 5], [100, 20], [250, 40], [350, 60]]; let lim = h <= 5 ? 5 : 60; for (let i = 0; i < 3; i++) if (h > P[i][0] && h <= P[i + 1][0]) lim = P[i][1] + (h - P[i][0]) / (P[i + 1][0] - P[i][0]) * (P[i + 1][1] - P[i][1]);
     const d = Math.max(lim, Math.sqrt((TOW.prime * n + TOW.change * Math.floor(n / 2)) / TOW.layer * TOW.gap)), side = Math.min(TOW.rib, d / 2) / Math.SQRT2 + d, brim = Math.min(8, h * 0.08); return { n, side, brim, full: side + 2 * brim }; }
+  /* what the tower of one part uses: grams and hours. R = [colour, from, to] in mm of height, h = height of the part. layers of 0.20 mm, the profile the staff prints with.
+     on every layer: 45 mm3 for each change of colour, the nozzle change, and the wall. a layer without a change gets a light fill. nothing above the last change */
+  function towerUse(R, h, side, mat) { const lay = 0.2, N = Math.max(1, Math.round(h / lay)), V = []; let prev = null, top = -1;
+    for (let i = 0; i < N; i++) { const z = (i + 0.5) * lay, s = new Set(); R.forEach((r) => { if (r[1] <= z && r[2] >= z) s.add(r[0]); }); if (!s.size) { V.push(0); continue; }
+      const ch = s.size - (!prev || [...s].some((c) => prev.has(c)) ? 1 : 0); prev = s; if (ch) top = i; V.push(ch); }
+    let mm3 = 0; for (let i = 0; i <= top; i++) { const ch = V[i]; mm3 += 4 * side * 0.42 * lay + (ch ? TOW.prime * ch + TOW.change * Math.max(1, Math.floor((ch + 1) / 2)) : side * side * lay * 0.15); }
+    const grams = mm3 / 1000 * (DENS[mat] || DENS.PLA); return { grams, hours: grams / GPH }; }
   /* does a part of w x d x h mm, with n colours, fit on the plate together with its tower */
   function towerFit(w, d, n, h) { if (n < 2) return w <= 240.5 && d <= 240.5; const R = towerSize(n, h).full + TOW.clear, X = TOW.X - 2 * TOW.edge, Y = TOW.Y - 2 * TOW.edge, ok = (a, b) => a <= X && b <= Y && (X - a >= R || Y - b >= R); return ok(w, d) || ok(d, w); }
   /* the same for a whole model that is not a full rectangle: the tower can stand in an empty corner. pts = the outline in mm. returns where the tower stands (its low corner), or null */
@@ -883,7 +890,7 @@
       return { model: m, an, tp, move: th ? th.maxMove : 0, pieces: th ? th.pieces : 0, closed: rp ? rp.closed : 0, sheets: rp ? rp.sheets : 0, hl: trisOf(m, [...mark].map(([layer, s]) => ({ layer, faces: [...s].filter((f) => f < m.layers[layer].tris.length / 9) }))) };
     },
     bodies,
-    overhangs, crop, cutBelow, seenFloor, mainCluster, orient, turn, turnModel, floating, removeTris, pieceAt, trisOf, deleteSel, deleteFrom, towerSize, towerFit, towerSpot, restore, thinPieces, thicken, thinParts, solidMesh, seen, repair,
+    overhangs, crop, cutBelow, seenFloor, mainCluster, orient, turn, turnModel, floating, removeTris, pieceAt, trisOf, deleteSel, deleteFrom, towerSize, towerUse, towerFit, towerSpot, restore, thinPieces, thicken, thinParts, solidMesh, seen, repair,
     UNIT_MM,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = E; else root.MASSAEngine = E;
