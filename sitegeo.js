@@ -131,5 +131,5 @@
     [b.o].concat(hs).forEach((r, ri) => r.forEach((a, i) => { const c = r[(i + 1) % r.length], w = !ri && win && win.on && win.on[i]; if (w) { win.made = (win.made || 0) + wall(t, a, c, bot, top, { n: w.n, w: w.w, h: w.h, s: w.s, floors: win.floors, fh: win.fh, base: top - win.floors * win.fh, d: win.d, at }); return; } t.push(a[0], a[1], bot, c[0], c[1], bot, c[0], c[1], top, a[0], a[1], bot, c[0], c[1], top, a[0], a[1], top); }));
     return new Float32Array(t); }
 
-  const E = { tileX, tileY, lngOf, latOf, frame, tilesFor, readTile, buildings, floors, city, winBad, width, roads, heightGrid, ground, block, area, inRing }; if (typeof module !== 'undefined' && module.exports) module.exports = E; else root.MASSASite = E;
+  const E = { tileX, tileY, lngOf, latOf, frame, tilesFor, readTile, buildings, floors, city, winBad, wall, width, roads, heightGrid, ground, block, area, inRing }; if (typeof module !== 'undefined' && module.exports) module.exports = E; else root.MASSASite = E;
 })(typeof window !== 'undefined' ? window : this);

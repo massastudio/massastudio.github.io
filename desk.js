@@ -269,7 +269,7 @@ function wrapM3(){if(!window.M3||M3.__dk)return;M3.__dk=true;const m0=M3.mount,m
  M3.mount=function(el,model,sel,ov){if(on&&el&&A&&A.contains(el)){screenMount=true;el=stageEl();
    if(S.scr==='a_layers'&&(!ov||!ov.bed)){const bd=bedOv(),f=UNIT(model);if(bd)ov=Object.assign({f,seg:[],pts:[],key:'dk'},ov||{},{bed:bd,key:((ov&&ov.key)||'dk')+'|bed'+S.a.scale})}}
   return m0.call(this,el,model,sel,ov)};
- M3.mountBodies=function(el){if(on&&el&&A&&A.contains(el)){screenMount=true;arguments[0]=stageEl()}return mb.apply(this,arguments)}}
+ M3.mountBodies=function(el){if(on&&el&&!el.dataset.own&&A&&A.contains(el)){screenMount=true;arguments[0]=stageEl()}return mb.apply(this,arguments)}}
 
 const LOOKSCR=['a_date','a_preview','a_pay'];
 window.__dkStage=()=>on&&root&&isUser()?stageEl():null;
