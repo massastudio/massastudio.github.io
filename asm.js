@@ -2,25 +2,40 @@
    every colour gets a print file of its own, so no prime tower and no colour changes are needed.
    the pockets are cut by Bambu Studio itself (the later pieces are "negative parts" of the earlier ones), and the later pieces are printed GAP mm smaller on every side */
 (function (root) {
-  const GAP = 0.15, H = 0.4, SMALL = 300 /* mm3: a smaller piece cannot be glued by hand */, BEDMAX = 250, MAXPIECES = 14;
+  const GAP = 0.15, H = 0.4, SMALL = 300 /* mm3: a smaller piece cannot be glued by hand */, BEDMAX = 253, MAXPIECES = 14;
   const rest = () => new Promise((r) => setTimeout(r, 0));
   const boxOf = (t) => { const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]; for (let i = 0; i < t.length; i += 3) for (let d = 0; d < 3; d++) { const v = t[i + d]; if (v < b[d]) b[d] = v; if (v > b[d + 3]) b[d + 3] = v; } return b; };
   const join = (l) => { let n = 0; l.forEach((b) => { n = [0, 1, 2, 3, 4, 5].map((i) => (i < 3 ? Math.min(n ? n[i] : Infinity, b[i]) : Math.max(n ? n[i] : -Infinity, b[i]))); }); return n; };
 
   /* the bodies of a print file of the site, in mm, in one place again. null = the file does not say where its parts were */
-  async function read(F, u8) {
+  async function read(F, u8, print) {
     const z = F.unzipSync(u8, { filter: (f) => ['3D/3dmodel.model', 'Metadata/model_settings.config', 'Metadata/massa.json'].includes(f.name) }); if (!z['3D/3dmodel.model']) return null;
-    const txt = (k) => new TextDecoder().decode(z[k]), x = txt('3D/3dmodel.model'), by = new Map(), cols = []; let at = 0, where = null, names = null;
-    if (z['Metadata/model_settings.config']) { if (!z['Metadata/massa.json']) return null; where = new Map(); names = new Map();
-      JSON.parse(txt('Metadata/massa.json')).parts.forEach((p) => p.ids.forEach((id) => where.set(id, p))); for (const m of txt('Metadata/model_settings.config').matchAll(/<part id="(\d+)"[^>]*><metadata key="name" value="([^"]*)"/g)) names.set(+m[1], m[2]); }
+    const txt = (k) => new TextDecoder().decode(z[k]), x = txt('3D/3dmodel.model'), by = new Map(), cols = []; let at = 0, where = null, names = null, loose = null;
+    if (z['Metadata/model_settings.config']) { where = new Map(); names = new Map(); const g = txt('Metadata/model_settings.config');
+      if (z['Metadata/massa.json']) JSON.parse(txt('Metadata/massa.json')).parts.forEach((p) => p.ids.forEach((id) => where.set(id, p)));
+      else { /* a file from before the place was written down: it is found from the cut itself (align) */ let i = 0; loose = []; for (const m of g.matchAll(/<object id="\d+"><metadata key="name" value="(?:part_\d+_x(\d+)_y(\d+)(?:_z(\d+))?|model)"\/>([\s\S]*?)<\/object>/g)) { const p = { c: [+m[1] || 1, +m[2] || 1, +m[3] || 1], off: [0, 0, 0], turn: !!(print && print.parts && print.parts[i] && print.parts[i].turn), l: [] }; i++; loose.push(p); for (const q of m[4].matchAll(/<part id="(\d+)"/g)) where.set(+q[1], p); } if (!i) return null; }
+      for (const m of g.matchAll(/<part id="(\d+)"[^>]*><metadata key="name" value="([^"]*)"/g)) names.set(+m[1], m[2]); }
     const nums = (a, e, keys) => { const r = []; let i = a; while (true) { i = x.indexOf(keys[0], i); if (i < 0 || i >= e) break; for (const k of keys) { i = x.indexOf(k, i) + k.length; r.push(+x.slice(i, x.indexOf('"', i))); } } return r; };
     while ((at = x.indexOf('<object ', at)) >= 0) { const h = x.slice(at, x.indexOf('>', at)), end = x.indexOf('</object>', at), vt = x.indexOf('</vertices>', at), id = +/id="(\d+)"/.exec(h)[1]; if (vt < 0 || vt > end) { at = end; continue; }
       const nm = names ? names.get(id) : (/name="([^"]*)"/.exec(h) || [])[1], c = /^body_\d+_([a-zA-Z0-9]+)/.exec(nm || ''), p = where && where.get(id); if (!c || (where && !p)) return null;
       if (!cols.includes(c[1])) cols.push(c[1]); const v = nums(at, vt, [' x="', ' y="', ' z="']), t = nums(vt, end, [' v1="', ' v2="', ' v3="']), q = new Float32Array(t.length * 3);
       t.forEach((i, j) => { let a = v[i * 3], b = v[i * 3 + 1], d = v[i * 3 + 2]; if (p) { a -= p.off[0]; b -= p.off[1]; d -= p.off[2]; if (p.turn) { const r = a; a = b; b = -r; } } q[j * 3] = a; q[j * 3 + 1] = b; q[j * 3 + 2] = d; });
-      const o = by.get(nm) || { name: nm, c: c[1], l: [] }; o.l.push(q); by.set(nm, o); at = end; await rest(); }
+      const o = by.get(nm) || { name: nm, c: c[1], l: [] }; o.l.push(q); by.set(nm, o); if (loose) p.l.push({ nm, q }); at = end; await rest(); }
+    if (loose && !align(loose)) return null;
     const B = [...by.values()].map((o) => { const t = new Float32Array(o.l.reduce((a, q) => a + q.length, 0)); let i = 0; o.l.forEach((q) => { t.set(q, i); i += q.length; }); return { name: o.name, c: o.c, t }; }).filter((b) => b.t.length);
     if (!B.length) return null; const m = join(B.map((b) => boxOf(b.t))); B.forEach((b) => { for (let i = 0; i < b.t.length; i++) b.t[i] -= m[i % 3]; b.box = boxOf(b.t); }); return { B, cols, size: [m[3] - m[0], m[4] - m[1], m[5] - m[2]] };
+  }
+
+  /* the parts of a cut model back in their places: a body that was cut has the same outline on both sides of the cut */
+  function align(L) {
+    const done = [L[0]], left = L.slice(1), key = (p) => p.c.join(), most = (l) => { const m = new Map(); l.forEach(([v, w]) => { const k = Math.round(v * 50); m.set(k, (m.get(k) || 0) + w); }); const b = [...m].sort((a, c) => c[1] - a[1])[0]; if (!b) return null; let s = 0, n = 0; l.forEach(([v]) => { if (Math.abs(v - b[0] / 50) < 0.03) { s += v; n++; } }); return n ? { v: s / n, share: b[1] / l.reduce((a, c) => a + c[1], 0) } : null; };
+    const side = (q, d, hi) => { let e = hi ? -Infinity : Infinity; for (let i = d; i < q.length; i += 3) if (hi ? q[i] > e : q[i] < e) e = q[i]; const r = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]; for (let i = 0; i < q.length; i += 3) if (Math.abs(q[i + d] - e) < 0.002) for (let k = 0; k < 3; k++) { if (q[i + k] < r[k]) r[k] = q[i + k]; if (q[i + k] > r[k + 3]) r[k + 3] = q[i + k]; } return r; };
+    for (let guard = 0; left.length && guard < 200; guard++) { let ok = false;
+      for (const b of left) { for (const a of done) { const df = [0, 1, 2].filter((d) => a.c[d] !== b.c[d]); if (df.length !== 1 || Math.abs(a.c[df[0]] - b.c[df[0]]) !== 1) continue; const d = df[0], up = b.c[d] > a.c[d], wa = {}, V = [[], [], []]; a.l.forEach((m) => { wa[m.nm] = m.q; });
+        for (const m of b.l) { const q = wa[m.nm]; if (!q) continue; const p = side(q, d, up), r = side(m.q, d, !up); for (let k = 0; k < 3; k++) if (k === d) V[k].push([p[k] - r[k], 1]); else if (Math.abs((p[k + 3] - p[k]) - (r[k + 3] - r[k])) < 0.05) V[k].push([p[k] - r[k], 1]); }
+        /* along the cut a body can end a little before the line, never after it: the largest step is the line */ const t = V.map((v, k) => (k === d ? (v.length ? { v: Math.max(...v.map((q) => q[0])), share: 1 } : null) : most(v))); if (t.some((v) => !v || v.share < 0.5)) continue; b.l.forEach((m) => { for (let i = 0; i < m.q.length; i++) m.q[i] += t[i % 3].v; }); done.push(b); left.splice(left.indexOf(b), 1); ok = true; break; } if (ok) break; }
+      if (!ok) return false; }
+    return true;
   }
 
   /* which body goes in before which, and the pieces */
@@ -76,7 +91,7 @@
 
   /* o: hexOf(colour), title, cfg, support (the model needs supports). returns {why} or { files: [{c, files}], info } */
   async function make(E, PL, F, u8, o) {
-    const M = await read(F, u8); if (!M) return { why: 'file' }; const R = await plan(M), info = { gap: GAP, small: R.small.n, smallShare: R.small.vol / R.total, cut: R.cut / 1000, pieces: R.P.map((p) => ({ no: p.no, c: p.c, lev: p.lev, cm3: Math.round(p.vol / 100) / 10, size: [0, 1, 2].map((d) => Math.round((p.box[d + 3] - p.box[d]) * 10) / 10), z: p.box[2] })) };
+    const M = await read(F, u8, o.print); if (!M) return { why: 'file' }; const R = await plan(M), info = { gap: GAP, small: R.small.n, smallShare: R.small.vol / R.total, cut: R.cut / 1000, pieces: R.P.map((p) => ({ no: p.no, c: p.c, lev: p.lev, cm3: Math.round(p.vol / 100) / 10, size: [0, 1, 2].map((d) => Math.round((p.box[d + 3] - p.box[d]) * 10) / 10), z: p.box[2] })) };
     if (R.why) return { why: R.why, info };
     const B = M.B, objs = [];
     for (let i = 0; i < R.P.length; i++) { const p = R.P[i], early = new Set(p.g), later = []; R.P.forEach((q) => { if (q.lev > p.lev) q.g.forEach((k) => { const a = B[k].box, b = p.box; if (a[0] < b[3] + 0.5 && a[3] > b[0] - 0.5 && a[1] < b[4] + 0.5 && a[4] > b[1] - 0.5 && a[2] < b[5]) later.push(k); }); });
