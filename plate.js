@@ -64,13 +64,14 @@
       p.at = place(E, hull, p.size[0], p.size[1], p.size[2], p.n); if (!p.at || !p.at.ok || p.size[2] > PL) return null; }
 
     const enc = new TextEncoder(), chunks = []; let buf = [], len = 0; const flush = () => { if (buf.length) { chunks.push(enc.encode(buf.join(''))); buf = []; len = 0; } }, put = (x) => { buf.push(x); len += x.length; if (len > 4e6) flush(); };
-    const cols = Math.ceil(Math.sqrt(pieces.length) - 1e-9), esc = (s) => String(s).replace(/[<>&"]/g, '_'); let id = 1, cfg = '', plates = ''; const items = [];
+    const cols = Math.ceil(Math.sqrt(pieces.length) - 1e-9), esc = (s) => String(s).replace(/[<>&"]/g, '_'); let id = 1, cfg = '', plates = ''; const items = [], where = [];
     put(`<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021">\n<metadata name="Application">BambuStudio-${o.cfg.one.version}</metadata>\n<metadata name="BambuStudio:3mfVersion">1</metadata>\n<metadata name="Title">${esc(o.title)}</metadata>\n<resources>\n`);
     for (let i = 0; i < pieces.length; i++) { const p = pieces[i], A = p.at, mesh = [], w = A.turn ? p.size[1] : p.size[0], d = A.turn ? p.size[0] : p.size[1], off = A.turn ? [p.mx[1] * k - w / 2, -p.mn[0] * k - d / 2, -p.mn[2] * k] : [-p.mn[0] * k - w / 2, -p.mn[1] * k - d / 2, -p.mn[2] * k];
       for (let j = 0; j < p.P.length; j++) { const b = p.P[j]; let t = b.tris; if (A.turn) { const r = new Float32Array(t.length); for (let q = 0; q < t.length; q += 3) { r[q] = -t[q + 1]; r[q + 1] = t[q]; r[q + 2] = t[q + 2]; } t = r; } const m = E.solidMesh(t, k, off); if (!m.idx.length) continue; const me = id++;
         put(`<object id="${me}" type="model"><mesh><vertices>`); for (const q of m.pts) put(`<vertex x="${+m.p[q].toFixed(4)}" y="${+m.p[q + 1].toFixed(4)}" z="${+m.p[q + 2].toFixed(4)}"/>`);
         put('</vertices><triangles>'); for (let v = 0; v < m.idx.length; v += 3) put(`<triangle v1="${m.idx[v]}" v2="${m.idx[v + 1]}" v3="${m.idx[v + 2]}"/>`); put('</triangles></mesh></object>\n');
         mesh.push({ me, b }); if (j % 20 === 19) await rest(); }
+      /* where the part was in the whole model, for printing in pieces (asm.js) */ where.push({ ids: mesh.map((m) => m.me), turn: A.turn, off: off.map((v) => Math.round(v * 1e4) / 1e4) });
       const ob = id++, name = pieces.length > 1 ? `part_${i + 1}_x${p.c[0] + 1}_y${p.c[1] + 1}${ax[2] > 1 ? '_z' + (p.c[2] + 1) : ''}` : 'model';
       put(`<object id="${ob}" type="model"><components>${mesh.map((m) => `<component objectid="${m.me}" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>`).join('')}</components></object>\n`);
       items.push(`<item objectid="${ob}" transform="1 0 0 0 1 0 0 0 1 ${(i % cols * GAP + A.x + w / 2).toFixed(4)} ${(-Math.floor(i / cols) * GAP + A.y + d / 2).toFixed(4)} 0" printable="1"/>`);
@@ -80,6 +81,7 @@
     let tot = 0; chunks.forEach((c) => { tot += c.length; }); const model = new Uint8Array(tot); let q = 0; chunks.forEach((c) => { model.set(c, q); q += c.length; });
     const head = '<?xml version="1.0" encoding="UTF-8"?>\n';
     return { files: {
+      'Metadata/massa.json': enc.encode(JSON.stringify({ parts: where })),
       '[Content_Types].xml': enc.encode(head + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>'),
       '_rels/.rels': enc.encode(head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>'),
       '3D/3dmodel.model': model, 'Metadata/model_settings.config': enc.encode(`${head}<config>\n${cfg}${plates}</config>\n`),
@@ -98,6 +100,6 @@
     if (!bodies.length) return null; const b = o.ax, T = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) T.push([b[0] + i, b[1] + j, b[2]]); T.sort((p, q) => p[0] * p[1] - q[0] * q[1]);
     for (const ax of T) { const r = await build(E, { bodies, hex: cols.map(o.hexOf), ax, scale: 1, units: 'mm', title: o.title, cfg: o.cfg }); if (r) return r; } return null;
   }
-  const API = { build, place, settings, fromOld };
+  const API = { build, place, settings, fromOld, cellTris };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.MASSAPlate = API;
 })(typeof self !== 'undefined' ? self : this);
