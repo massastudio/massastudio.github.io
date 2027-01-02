@@ -194,7 +194,13 @@ function specOf(){const a=S.a,e=aEst(),B=H.pBodies(),T=aTotals();
   est:{grams:Math.round(T.g),hours:T.h,tower_extra:T.tw&&T.tw.grams||null,parts:e?cutPlan(a,a.scale).parts+aExtra().parts:aParts().length,plan:e?(P=>({ax:P.ax,size:P.e.size.map(v=>Math.round(v*10)/10),base:P.base,tower:P.tower?{n:P.tower.n,side:Math.round(P.tower.side)}:null}))(cutPlan(a,a.scale)):null}}}
 /* קובץ מוכן להדפסה: 3MF במילימטרים, בקנה המידה שנבחר, אחרי החיתוך, המחיקות והתיקונים.
    כל גוש הוא אובייקט נפרד בשם body_N_צבע, עם הצבע שלו (basematerials), כדי שבסלייסר אפשר לבחור כל גוש ולתת לו פילמנט ומרקם */
-async function buildPrint3mf(){const a=S.a;if(!a.model)return null;const B=H.pBodies(),U=(window.MASSAEngine&&MASSAEngine.UNIT_MM[a.model.units])||1,k=U/a.scale;
+/* הקובץ יוצא כפרויקט מוכן של Bambu Studio: המודל חתוך לפי החלוקה, כל חלק הוא אובייקט אחד על משטח משלו, ולכל משטח מקום קבוע ופנוי למגדל הצבעים.
+   אם זה לא אפשרי (הרבה חלקים, אין מקום), חוזרים לקובץ הרגיל, והעובד חותך ידנית */
+async function buildPlates(){const a=S.a;if(!a.model||!a.an||!window.MASSAPlate)return null;const r=await fetch('x2d.json?v=1');if(!r.ok)return null;const cfg=await r.json(),B=H.pBodies(),used=[...new Set(usedCols())],bodies=[];B.forEach(b=>{const c=lk(b.id).c;if(!used.includes(c))used.push(c)});
+ for(let n=0;n<B.length;n++){const b=B[n],l=lk(b.id);bodies.push({name:`body_${n+1}_${l.c}${l.t!=='smooth'?'_'+l.t:H.isCarved(b)?'_carved':''}`,ci:used.indexOf(l.c),tris:(await H.reliefPrint(b))||b.tris})}
+ const q=await MASSAPlate.build(MASSAEngine,{bodies,hex:used.map(c=>(CK[c]||CK.white)[2].toUpperCase()),ax:cutPlan(a,a.scale).ax,scale:a.scale,units:a.model.units,title:`MASSA 1:${a.scale}`,cfg});if(!q)return null;
+ L.print=q.info;return await new Promise((res,rej)=>fflate.zip(q.files,{level:6},(e,out)=>e?rej(e):res(out)))}
+async function buildPrint3mf(){L.print=null;try{const q=await buildPlates();if(q)return q}catch(e){console.error(e)}L.print=null;const a=S.a;if(!a.model)return null;const B=H.pBodies(),U=(window.MASSAEngine&&MASSAEngine.UNIT_MM[a.model.units])||1,k=U/a.scale;
  let mn=[Infinity,Infinity,Infinity],mx=[-Infinity,-Infinity,-Infinity];B.forEach(b=>{const t=b.tris;for(let i=0;i<t.length;i+=3)for(let d=0;d<3;d++){const v=t[i+d];if(v<mn[d])mn[d]=v;if(v>mx[d])mx[d]=v}});
  if(!isFinite(mn[0]))return null;const off=[128-(mn[0]+mx[0])/2*k,128-(mn[1]+mx[1])/2*k,-mn[2]*k];
  const enc=new TextEncoder(),chunks=[];let buf=[],len=0;const flush=()=>{if(buf.length){chunks.push(enc.encode(buf.join('')));buf=[];len=0}};const put=x=>{buf.push(x);len+=x.length;if(len>4e6)flush()};
@@ -231,7 +237,7 @@ H.set('payA',async function(){const a=S.a,l=aLines(),tot=sum(l),urg=a.day&&rInfo
   try{L.busy='מכינים קובץ מוכן להדפסה…';render();let ob=await buildPrint3mf();for(let i=0;i<2&&ob&&ob.byteLength>50*1024*1024;i++){/* too big to send: the same texture on a lighter mesh */H.TX2.max=(H.TX2.max||1500000)/2;ob=await buildPrint3mf()}H.TX2.max=0;
    if(ob&&ob.byteLength<=50*1024*1024){const pp=`${L.user.id}/${Date.now()}.print.3mf`,r2=await sb.storage.from('models').upload(pp,ob,{contentType:'application/octet-stream',upsert:false});if(!r2.error)printPath=pp}}catch(err){console.error(err)}
   L.busy='שומרים את ההזמנה…';render();
-  if(H.supReady)await H.supReady();const sp=specOf(),T=aTotals();
+  if(H.supReady)await H.supReady();const sp=specOf(),T=aTotals();if(printPath&&L.print)sp.print=L.print;
   const {data:id,error}=await sb.rpc('create_order',{p:{name:`${isS?'מודל סביבה':'מודל'} · ${a.file}`,file_path:path,file_name:isS?'site_1-'+a.scale+'.obj':a.file,print_file_path:printPath,scale:a.scale,spec:sp,lines:l,price:tot,
    redeem_points:a.redeem?S.points:0,earn_points:Math.round(tot*0.05),est_grams:Math.round(T.g),est_hours:T.h,parts:sp.est.parts,recv:a.recv||'pickup',
    ship_address:a.recv==='ship'?a.shipAddr.trim():null,due_date:a.day,urgent:!!urg}});
